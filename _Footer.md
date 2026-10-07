@@ -1,0 +1,1 @@
+zig-bridge-sdk uses the Apache License 2.0. The wiki uses the project profile of ASD-STE100 Simplified Technical English. Visual Studio Code and VS Code are trademarks of Microsoft Corporation. This project has no affiliation with Microsoft, and Microsoft does not endorse it.
