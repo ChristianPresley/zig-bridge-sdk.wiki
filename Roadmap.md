@@ -1,25 +1,27 @@
 # Roadmap
 
-<!-- ste: descriptive | reviewed: 2026-10-06 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.3.0 bridge-sdk=0.0.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-07 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.4.0-stack@cda66dc bridge-sdk=0.0.0@af8a15d -->
 
-This page is the plan of record of zig-bridge-sdk. It lists the milestones M0 to M5 and their state, the changes that the bridges need in zig-sdk, the open items and the deferred items. The page follows the approved plan of the project. The plan gives no dates. Each milestone has one pull request, and each pull request starts from the pull request of the milestone before it.
+This page is the plan of record of zig-bridge-sdk. It lists the milestones M0 to M5 and their state, the changes that the bridges need in zig-sdk, the open items and the deferred items. The page follows the approved plan of the project. The plan gives no dates. Each milestone has one pull request, and each pull request starts from the pull request of the milestone before it. Milestones M0 to M3 are on `main`, M4 is in progress, and M5 comes after M4.
 
-**Applies to:** zig-bridge-sdk at milestone M0. zig-sdk 0.3.0, and the planned zig-sdk 0.4.0 for milestones M3 to M5.
+**Applies to:** zig-bridge-sdk at milestone M3 (`main` at `af8a15d`), before its first release. zig-sdk at commit `cda66dc` of the 0.4.0 stack, until the release of zig-sdk 0.4.0.
 
 ## Milestones
 
-The first bridge is the `vscode` bridge for Visual Studio Code (VS Code). The milestones add its parts in this order.
+The first bridge is the `vscode` bridge for Visual Studio Code (VS Code). The milestones add its parts in this order. A merge is a signed fast-forward push of the head of a pull request to `main`. Thus the commit on `main` after a merge is the last commit of the pull request.
 
 | Milestone | Deliverables | State |
 | --- | --- | --- |
-| M0 Scaffold | The package `bridge_sdk` with the modules `bridge` and `vscode` and the executable `mcp-bridge-vscode`. zig-sdk 0.3.0 at commit `c1f55f0` as the only dependency. The conventions of zig-sdk: the documentation linter, the dictionary, the commit policy and the version check. A fixture server, and the schemas of both revisions as test fixtures. CI, with a stub of the consumer job. The wiki pages [Home](Home), Roadmap and [Threat Model](Threat-Model). The trademark notice. Root commits with Conventional Commits messages. | In progress |
-| M1 Front end and stdio upstream | The stdio front end for revision 2025-11-25: the lifecycle, a reader that never blocks, and an error with the recovered id for a bad line. The upstream child process, the detection of its exit, a trace of each exchange, and the forwarder of its log messages. `initialize` through `server/discover`. The forwarded requests with the result rules and the `items` fix for array schemas. The error table, the time limits, progress, the exit on upstream loss, a bounded stop at the end of input with a watchdog, and diagnostics. The rules for the Copilot client of VS Code, which can send `server/discover` before `initialize`. The command line `mcp-bridge-vscode -- <command>`. Until M2 and M3, the bridge removes elicitation, sampling and roots from the capabilities toward the server. It also removes `listChanged`, `subscribe` and logging from the capabilities toward VS Code. | Planned |
-| M2 Input requests | The bridge drives the multi round-trip requests (MRTR) of the server<sup>[1](#ref-1)</sup>. It sends each input request to VS Code as a request of revision 2025-11-25: `elicitation/create`, `sampling/createMessage` or `roots/list`. A table of pending requests, the input checks, the round rules and a cap on the input requests of a round. | Planned |
-| M3 Notifications and subscriptions | The `subscriptions/listen` stream with reconnects<sup>[2](#ref-2)</sup>. `resources/subscribe` and `resources/unsubscribe`, `logging/setLevel`, the pass-through of `_meta` keys, and the order of events relative to responses. Needs zig-sdk 0.4.0. | Planned |
-| M4 HTTP upstream | An upstream server on HTTPS, with OAuth sign-in. See [Milestone M4 in detail](#milestone-m4-in-detail). Needs zig-sdk 0.4.0. | Planned |
+| M0 Scaffold | The package `bridge_sdk` with the modules `bridge` and `vscode` and the executable `mcp-bridge-vscode`. zig-sdk 0.3.0 at commit `c1f55f0` as the only dependency. The conventions of zig-sdk: the documentation linter, the dictionary, the commit policy and the version check. A fixture server, and the schemas of both revisions as test fixtures. CI, with a stub of the consumer job. The wiki pages [Home](Home), Roadmap and [Threat Model](Threat-Model). The trademark notice. Root commits with Conventional Commits messages. | Done. Pull request [#1](https://github.com/ChristianPresley/zig-bridge-sdk/pull/1), `main` at `bba672c`. |
+| M1 Front end and stdio upstream | The stdio front end for revision 2025-11-25: the lifecycle, a reader that never blocks, and an error with the recovered id for a bad line. The upstream child process, the detection of its exit, and a debug line for each upstream exchange. `initialize` through `server/discover`. The forwarded requests with the result rules and the `items` fix for array schemas. The error table, the time limits, progress, the exit on upstream loss, a bounded stop at the end of input with a watchdog, and diagnostics. The rules for the Copilot client of VS Code, which can send `server/discover` before `initialize`. The command line `mcp-bridge-vscode [options] -- <command>`. In M1, the bridge removed elicitation, sampling and roots from the capabilities toward the server. It also removed `listChanged`, `subscribe` and logging from the capabilities toward VS Code. M2 and M3 give these capabilities again when the other side declares them. | Done. Pull request [#2](https://github.com/ChristianPresley/zig-bridge-sdk/pull/2), `main` at `7e72ef4`. |
+| M2 Input requests | The bridge drives the multi round-trip requests (MRTR) of the server<sup>[1](#ref-1)</sup>. It sends each input request to VS Code as a request of revision 2025-11-25: `elicitation/create`, `sampling/createMessage` or `roots/list`. A table of pending requests, the input checks, the round rules and a cap on the input requests of a round. | Done. Pull request [#3](https://github.com/ChristianPresley/zig-bridge-sdk/pull/3), `main` at `52a929e`. |
+| M3 Notifications and subscriptions | The `subscriptions/listen` stream, with a new stream after a loss<sup>[2](#ref-2)</sup>. `resources/subscribe` and `resources/unsubscribe`. `logging/setLevel` and the log messages of the upstream server. The pass-through of the `_meta` keys `traceparent`, `tracestate` and `vscode.*`. The order of events relative to responses on stdio. The pin of zig-sdk moved to commit `cda66dc` of the 0.4.0 stack. | Done. Pull request [#5](https://github.com/ChristianPresley/zig-bridge-sdk/pull/5), `main` at `af8a15d`. |
+| M4 HTTP upstream | An upstream server on HTTPS, with OAuth sign-in. See [Milestone M4 in detail](#milestone-m4-in-detail). Needs zig-sdk 0.4.0, with the changes J and K. | In progress. No pull request yet. |
 | M5 Embedded bridge | `serveStdioAuto(in, out)` in `bridge`, and `vscode.serveStdio`. With them, a 2026-07-28 server serves both revisions on one stdio connection. The first line of the client selects the revision. An `initialize` goes to the bridge through a `ClientLink`. The server answers a first `server/discover` and selects the revision at the next request. The option `.discover = .refuse`, off by default. Embedders take `mcp` from the bridge package. The full consumer job in CI. | Planned |
 
 ## Milestone M4 in detail
+
+Milestone M4 is in progress, and this table is its plan. The code on `main` has none of these parts yet.
 
 | Part | Content |
 | --- | --- |
@@ -35,19 +37,21 @@ The first bridge is the `vscode` bridge for Visual Studio Code (VS Code). The mi
 
 ## Changes in zig-sdk 0.4.0
 
-Milestones M3, M4 and M5 need zig-sdk 0.4.0 with these changes. The changes come as stacked pull requests on zig-sdk, and then the release 0.4.0. After the release, the bridge moves its pin of zig-sdk to the commit of 0.4.0. Milestones M1 and M2 use zig-sdk 0.3.0. The plan has no change D.
+Milestones M3, M4 and M5 need zig-sdk 0.4.0 with these changes. The changes come in three stacked pull requests on zig-sdk, and then the release 0.4.0. Pull request #23 has the changes A, B, E and I, and pull request #24 has C, G and H. Both are on the `main` branch of zig-sdk. Pull request #25 has J and K, and it is open. The plan has no change D.
 
-| Change | Content | Milestone |
-| --- | --- | --- |
-| A | `RequestOptions.log_level`: a log level for one request, which `buildMeta` uses instead of the level of the client. | M3 |
-| B | `RequestOptions.meta`: more `_meta` entries for one request. A key that fails `validateKey` or that the SDK owns gives an error. | M3 |
-| C | The server sends the acknowledgment of a listen stream before `publish` can see the subscription. A lock in `Forward` of `memory.zig`, and a correct doc header of `ClientLink`. | M3, M5 |
-| E | The collector parses notifications into a scratch arena for each frame, and `params` are valid only during the callback. The changelog of zig-sdk lists this change of behavior under "Changed". | M3, M4 |
-| G | A size limit for each event in `sse.Parser`, on every SSE response, and no limit for the full stream. It comes only together with E. | M4 |
-| H | The client reports failures. The router fails the request of a frame that it cannot read, and it logs each frame that it drops. An HTTP body over the limit is not retryable. The diagnostics have the HTTP status and the exit status of the stdio child. | M3 to M5 |
-| I | `RequestOptions.inline_notifications`, off by default: the router calls `on_notification` on the reader task, in the order of the server. | M3 |
-| J | A trust option (`ca_file`) for the fetcher of `OAuthClient`. The client reads the stored token record again before a refresh and after `grant_refused`, and never writes cleared tokens over a newer record. | M4 |
-| K | Proxies: `CONNECT` through `HTTPS_PROXY` or `ALL_PROXY`, with `NO_PROXY`, in `http1` and in the OAuth fetcher. | M4 |
+Until the release, the bridge pins commit `cda66dc` of zig-sdk. That commit is on the branch of pull request #25, and it has all the changes of this table. After the release, the bridge moves its pin to the commit of the tag `v0.4.0`. Milestones M1 and M2 used zig-sdk 0.3.0. Pull request #23 also moved the notification callback of the stdio client into its spawn options. The bridge uses that callback for the log messages of a stdio upstream.
+
+| Change | Content | Milestone | State |
+| --- | --- | --- | --- |
+| A | `RequestOptions.log_level`: a log level for one request, which `buildMeta` uses instead of the level of the client. | M3 | Merged, [zig-sdk #23](https://github.com/ChristianPresley/zig-sdk/pull/23) |
+| B | `RequestOptions.meta`: more `_meta` entries for one request. A key that fails `validateKey` or that the SDK owns gives `error.InvalidMeta`. | M3 | Merged, [zig-sdk #23](https://github.com/ChristianPresley/zig-sdk/pull/23) |
+| C | The server sends the acknowledgment of a listen stream before `publish` can see the subscription, on all transports. `ClientLink` writes the frames of one request one at a time, and its doc header tells its limits. | M3, M5 | Merged, [zig-sdk #24](https://github.com/ChristianPresley/zig-sdk/pull/24) |
+| E | The collector parses notifications into a scratch arena for each frame, and `params` are valid only during the callback. The changelog of zig-sdk lists this change of behavior under "Changed". | M3, M4 | Merged, [zig-sdk #23](https://github.com/ChristianPresley/zig-sdk/pull/23) |
+| G | A size limit for each event in `sse.Parser`, on every SSE response, and no limit for the full stream. It comes only together with E. | M4 | Merged, [zig-sdk #24](https://github.com/ChristianPresley/zig-sdk/pull/24) |
+| H | The client reports failures. The router fails the request of a frame that it cannot read, and it logs each frame that it drops. An HTTP body over the limit is not retryable. The diagnostics have the HTTP status and the exit status of the stdio child. | M3 to M5 | Merged, [zig-sdk #24](https://github.com/ChristianPresley/zig-sdk/pull/24) |
+| I | `RequestOptions.inline_notifications`, off by default: the router calls `on_notification` on the reader task, in the order of the server. | M3 | Merged, [zig-sdk #23](https://github.com/ChristianPresley/zig-sdk/pull/23) |
+| J | A trust option (`ca_bundle`) for `OAuthClient` and its fetcher. The client reads the stored token record again before a refresh and after `grant_refused`, and never writes cleared tokens over a newer record. | M4 | Open, [zig-sdk #25](https://github.com/ChristianPresley/zig-sdk/pull/25) |
+| K | Proxies: `CONNECT` through `HTTPS_PROXY` or `ALL_PROXY`, with `NO_PROXY`, in the HTTP client and in the OAuth fetcher. | M4 | Open, [zig-sdk #25](https://github.com/ChristianPresley/zig-sdk/pull/25) |
 
 ## Open items
 
@@ -55,8 +59,8 @@ Milestones M3, M4 and M5 need zig-sdk 0.4.0 with these changes. The changes come
 | --- | --- |
 | An optional VS Code extension that bundles `mcp-bridge-vscode`, with `lm.registerMcpServerDefinitionProvider`<sup>[4](#ref-4)</sup> and a `.vsix` package for each platform | Decision needed by the user, not planned. The extension cannot wrap the servers that the user configures. It adds TypeScript tooling to a project that uses only Zig. Its delivery to the agent host of VS Code has no test. |
 | GitHub Pages for the client ID metadata document `site/vscode/client.json` | Planned for M4. The user confirms the change of the repository setting first. `CODEOWNERS` and rulesets protect the file. |
-| Rulesets for `main` and for the tags `v*` | Planned after the first CI run of M0. The user confirms each change. The rule for `main` requires the checks of the CI jobs `fmt-lint`, `commit-policy`, `test`, `cross` and `consumer`. |
-| Release 0.1.0, source only | Planned after M5. |
+| Rulesets for `main` and for the tags `v*` | Done. The ruleset `main-protection` requires signed commits, a linear history and the checks `fmt-lint`, `commit-policy`, `consumer` and `test` in Debug on the three systems. It also blocks the deletion of `main`. The ruleset `release-tags` requires signatures for the tags `v*`, and it blocks their deletion and their update. |
+| Release 0.1.0, source only | Planned after M5. Before the release, the pin of zig-sdk moves to the commit of the tag `v0.4.0`. |
 
 ## Deferred
 

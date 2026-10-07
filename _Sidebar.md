@@ -3,6 +3,10 @@
 - [Home](Home)
 - [Roadmap](Roadmap)
 - [Threat Model](Threat-Model)
+- [Architecture](Architecture)
+- [Package Model](Package-Model)
+- [VS Code](VS-Code)
+- [Translation Rules](Translation-Rules)
 
 **zig-sdk**
 
