@@ -1,14 +1,14 @@
 # Package Model
 
-<!-- ste: descriptive | reviewed: 2026-10-07 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.4.0-stack@cda66dc bridge-sdk=0.0.0@af8a15d -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.4.0@8334b15 bridge-sdk=0.0.0@64bb1e2 -->
 
-This page describes how the Zig package `bridge_sdk` holds the bridges. The package has one core module, `bridge`, and one module and one executable for each product. The key of a bridge is the name of its product, after a check of the brand guidelines that the vendor publishes. The package also exports the `mcp` module of zig-sdk, so that an embedder uses only one zig-sdk. The page also gives the steps to add a bridge and the record of each brand check.
+This page describes how the Zig package `bridge_sdk` holds the bridges. The package has one core module, `bridge`, and one module and one executable for each product. The key of a bridge is the name of its product, after a check of the brand guidelines that the vendor publishes. The package also exports the `mcp` module of zig-sdk. An embedder takes `mcp` from the package, so that it uses only one zig-sdk. The page also gives the steps to add a bridge and the record of each brand check.
 
-**Applies to:** zig-bridge-sdk 0.0.0 on `main` at commit `af8a15d`, with the milestones M0 to M3 and before the first release. zig-sdk at commit `cda66dc`, before the release of zig-sdk 0.4.0. Zig 0.16.0<sup>[1](#ref-1)</sup>.
+**Applies to:** zig-bridge-sdk 0.0.0 on `main` at commit `64bb1e2`, with the milestones M0 to M5 and before the first release. zig-sdk 0.4.0 at commit `8334b15`, the commit of the tag `v0.4.0`. Zig 0.16.0<sup>[1](#ref-1)</sup>.
 
 ## The package
 
-The repository is one Zig package<sup>[2](#ref-2)</sup> with the name `bridge_sdk`. Its `build.zig.zon` has the version 0.0.0 and the `minimum_zig_version` 0.16.0. The only dependency is `mcp`, the package of zig-sdk. `build.zig.zon` pins it with a `git+https` URL with a commit, and with the hash of the package. The `.paths` list has `build.zig`, `build.zig.zon`, `src`, `bridges`, `LICENSE`, `NOTICE` and `README.md`.
+The repository is one Zig package<sup>[2](#ref-2)</sup> with the name `bridge_sdk`. Its `build.zig.zon` has the version 0.0.0 and the `minimum_zig_version` 0.16.0. The only dependency is `mcp`, the package of zig-sdk. `build.zig.zon` pins it with a `git+https` URL with the commit `8334b15` of the tag `v0.4.0`, and with the hash of the package. The `.paths` list has `build.zig`, `build.zig.zon`, `src`, `bridges`, `LICENSE`, `NOTICE` and `README.md`.
 
 | Name | Kind | Root source file | Imports |
 | --- | --- | --- | --- |
@@ -17,7 +17,7 @@ The repository is one Zig package<sup>[2](#ref-2)</sup> with the name `bridge_sd
 | `mcp` | Module | The root of the pinned zig-sdk | None |
 | `mcp-bridge-vscode` | Executable | `bridges/vscode/main.zig` | `vscode`, `bridge` and `mcp` |
 
-`build_options` gives the version of the package to `bridge.version`. `mcp-bridge-vscode --version` shows it. The `initialize` result also has it when the upstream server sends no server information. The build also makes the executable `bridge-fixture-server` for the tests. Only the step `fixture-server` installs it.
+`build_options` gives the version of the package to `bridge.version`. `mcp-bridge-vscode --version` shows it. The `initialize` result also has it when the upstream server sends no server information. The build also makes two executables for the tests. `bridge-fixture-server` is the upstream server of the tests, and only the step `fixture-server` installs it. `bridge-embedded-server` is the same server with the `vscode` bridge in its process (M5), and only the step `embedded-server` installs it.
 
 The [Architecture](Architecture) page describes the modules of the core and the path of a request.
 
@@ -31,6 +31,10 @@ Each bridge has a key. The key names the directory `bridges/<key>/`, the module 
 | Module | `vscode`, with the root `bridges/vscode/vscode.zig` |
 | Executable | `mcp-bridge-vscode`, with the root `bridges/vscode/main.zig` and the command line in `bridges/vscode/cli.zig` |
 | Profile | `vscode.profile` |
+| OAuth identity | `vscode.identity`: the client name `mcp-bridge-vscode (zig-bridge-sdk)`, the keychain service `zig-bridge-sdk/mcp-bridge-vscode` and the token directory `zig-bridge-sdk/vscode/tokens` (M4) |
+| Redirect port | 41894 (M4) |
+| Client ID metadata document | `site/vscode/client.json`. GitHub Pages publishes it at `https://christianpresley.github.io/zig-bridge-sdk/vscode/client.json`, the value of `vscode.client_metadata_url` (M4). |
+| API for a zig-sdk server | `vscode.serveStdio` and `vscode.StdioOptions` (M5) |
 | Tests | `bridges/vscode/test/`, and the build step `test-vscode` |
 | Run step | `run-vscode` |
 | README | `bridges/vscode/README.md` |
@@ -63,14 +67,19 @@ The values of `vscode.profile` have these reasons, from the comments of `bridges
 These settings are not in the profile. `bridge.Frontend.Options` holds them for each connection:
 
 - `capability_mask` and `reply_mask`: the capabilities for the upstream server, and the capabilities for the `initialize` result.
-- `fallback_name`: the `serverInfo.name` when the upstream server sends none. `mcp-bridge-vscode` takes it from `--name`, or from the file name of the upstream command without its extension.
-- `timeouts`, `discover_timeout`, `max_line_bytes`, `max_in_flight_requests`, `shutdown_grace` and `max_input_requests_per_round`.
+- `fallback_name`: the `serverInfo.name` when the upstream server sends none. `mcp-bridge-vscode` takes it from `--name`, from the file name of the upstream command without its extension, or from the host of the URL. The embedded bridge takes the name of the server.
+- `timeouts`, `discover_timeout`, `max_line_bytes`, `json_max_depth`, `max_in_flight_requests`, `shutdown_grace` and `max_input_requests_per_round`. The embedded bridge takes the limits from the server.
+- `listen_backoff` and `listen_max_backoff`: the waits before a new listen stream.
+- `sign_in`: the `bridge.oauth.Authorizer` of an HTTP upstream server (M4), or null.
 
-The plan also has a discover policy for M5 (`.discover = .refuse`, off by default). It is not on `main`.
+Two more settings are not in the profile:
+
+- The OAuth identity (M4). `bridge.oauth.Identity` holds the client name, the keychain service, the product of the token directory and the default client ID metadata document. `vscode.identity` is the identity of the `vscode` bridge.
+- The discover option of the embedded bridge (M5). `bridge.embed.Options.discover` and `vscode.StdioOptions.discover` hold it: `.answer`, the default, or `.refuse`.
 
 ## The `mcp` module and embedders
 
-`build.zig` exports the `mcp` module of the pinned zig-sdk with `b.modules.put(b.graph.arena, "mcp", mcp)`. In the source code, `bridge.mcp` and `vscode.mcp` are the same module. An embedder is a package that uses a bridge module and the `mcp` module together. Milestone M5 plans an API that puts a bridge into the executable of a zig-sdk server.
+`build.zig` exports the `mcp` module of the pinned zig-sdk with `b.modules.put(b.graph.arena, "mcp", mcp)`. In the source code, `bridge.mcp` and `vscode.mcp` are the same module. An embedder is a package that uses a bridge module and the `mcp` module together. From milestone M5, `vscode.serveStdio` puts the bridge into the executable of a zig-sdk server, and it takes the `*mcp.Server` of the package.
 
 An embedder must use exactly one zig-sdk: the commit and the hash in the `build.zig.zon` of `bridge_sdk`. Do one of these steps:
 
@@ -84,7 +93,7 @@ When the two `mcp` modules are not the same, Zig 0.16.0 shows one of these error
 | `expected type '*mcp.server.Server', found '*mcp.server.Server'` | The package has a second zig-sdk, for example from a different commit. The types of the two `mcp` modules are then different. |
 | `file exists in modules 'mcp' and 'mcp0'` | The package pins the same zig-sdk, but it gives `b.dependency` different arguments. Zig then makes two `mcp` modules from the same files. |
 
-The example in `examples/consumer/` takes `vscode` and `mcp` from the package. A `comptime` check stops its build when `vscode.mcp` is not its `mcp`. The CI job `consumer` builds the example from a tarball of the commit, so the job also checks the `.paths` list.
+The example in `examples/consumer/` takes `vscode` and `mcp` from the package. It is a zig-sdk server that calls `vscode.serveStdio`. A `comptime` check stops its build when `vscode.mcp` is not its `mcp`. The CI job `consumer` builds the example from a tarball of the commit, so the job also checks the `.paths` list.
 
 A change of the zig-sdk pin is a minor release of zig-bridge-sdk. From milestone M5, the `mcp` types are a part of the public API of the `vscode` module. The repository file `VERSIONING.md` gives the rules of the pin.
 
@@ -96,17 +105,21 @@ A change of the zig-sdk pin is a minor release of zig-bridge-sdk. From milestone
 4. Make the directory `bridges/<key>/` for all files of the bridge.
 5. Write the module `bridges/<key>/<key>.zig`. Declare `pub const profile: bridge.Profile` and a `serve` function.
 6. In the module, export `mcp` and `bridge` again, as `bridges/vscode/vscode.zig` does.
-7. Write a short `bridges/<key>/main.zig`. Set `std_options.logFn` to `bridge.log.tagged(profile.name)`.
-8. Use the exit codes of `mcp-bridge-vscode`: 0 at the end of stdin, 1 for a failure, 2 for bad arguments.
-9. In `build.zig`, add the module `<key>` with the imports `mcp` and `bridge`.
-10. In `build.zig`, add the executable `mcp-bridge-<key>` and the steps `run-<key>` and `test-<key>`.
-11. Add the tests of the module and of the executable to the step `test`.
-12. Write transcript tests in `bridges/<key>/test/`. Give them the vendored schemas with `addSchemaImports` in `build.zig`.
-13. Check each frame of the bridge against the schemas of the two revisions.
-14. Write `bridges/<key>/README.md` with the build, the configuration of the client and the trademark notice.
-15. Write a wiki page for the bridge. Add a row to the table of bridges on [Home](Home).
-16. Add the entries of the bridge to `CHANGELOG.md` under `[Unreleased]`, with the key as the part.
-17. Run `zig build fmt test lint-docs`.
+7. For the URL form, declare `pub const identity` with `bridge.oauth.Identity.of`.
+8. Give the bridge its own redirect port. The `vscode` bridge uses the port 41894.
+9. Put the client ID metadata document of the bridge in `site/<key>/client.json`, with a test.
+10. Write a `serveStdio` function that calls `bridge.embed.serveStdioAuto` with the profile of the bridge.
+11. Write a short `bridges/<key>/main.zig`. Set `std_options.logFn` to `bridge.log.tagged(profile.name)`.
+12. Use the exit codes of `mcp-bridge-vscode`: 0 at the end of stdin, 1 for a failure, 2 for bad arguments.
+13. In `build.zig`, add the module `<key>` with the imports `mcp` and `bridge`.
+14. In `build.zig`, add the executable `mcp-bridge-<key>` and the steps `run-<key>` and `test-<key>`.
+15. Add the tests of the module and of the executable to the step `test`.
+16. Write transcript tests in `bridges/<key>/test/`. Give them the vendored schemas with `addSchemaImports` in `build.zig`.
+17. Check each frame of the bridge against the schemas of the two revisions.
+18. Write `bridges/<key>/README.md` with the build, the configuration of the client and the trademark notice.
+19. Write a wiki page for the bridge. Add a row to the table of bridges on [Home](Home).
+20. Add the entries of the bridge to `CHANGELOG.md` under `[Unreleased]`, with the key as the part.
+21. Run `zig build fmt test lint-docs`.
 
 The command line parser of the `vscode` bridge is in `bridges/vscode/cli.zig`. The plan moves the shared parts of the command line into the core only when a second product comes.
 

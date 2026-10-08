@@ -1,10 +1,10 @@
 # MCP bridge for Visual Studio Code
 
-<!-- ste: descriptive | reviewed: 2026-10-07 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.4.0-stack@cda66dc bridge-sdk=0.0.0@af8a15d vscode=1.140.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.4.0@8334b15 bridge-sdk=0.0.0@64bb1e2 vscode=1.140.0 -->
 
-This page describes the contract between Visual Studio Code (VS Code) and the `vscode` bridge. VS Code 1.140 has two MCP clients, and both can speak revision 2025-11-25<sup>[1](#ref-1)</sup>. The executable `mcp-bridge-vscode` is a stdio server for these clients, and it speaks revision 2026-07-28<sup>[2](#ref-2)</sup> to the upstream server. For each requirement of VS Code, the page tells what the bridge does and which milestone added it. It also gives the configuration of VS Code and the steps to find the cause of a problem. The [Translation Rules](Translation-Rules) page gives the rule for each message.
+This page describes the contract between Visual Studio Code (VS Code) and the `vscode` bridge. VS Code 1.140 has two MCP clients, and both can speak revision 2025-11-25<sup>[1](#ref-1)</sup>. The executable `mcp-bridge-vscode` is a stdio server for these clients, and it speaks revision 2026-07-28<sup>[2](#ref-2)</sup> to the upstream server. For each requirement of VS Code, the page tells what the bridge does and which milestone added it. It also gives the configuration, the sign-in, the embedded bridge and the steps to find the cause of a problem. The [Translation Rules](Translation-Rules) page gives the rule for each message.
 
-**Applies to:** zig-bridge-sdk on `main` at commit `af8a15d`, with the milestones M0 to M3. The `vscode` bridge, VS Code 1.140.0, and zig-sdk at commit `cda66dc` before its release 0.4.0. The rows for M4 and M5 are plans.
+**Applies to:** zig-bridge-sdk on `main` at commit `64bb1e2`, with the milestones M0 to M5. The `vscode` bridge, VS Code 1.140.0, and zig-sdk 0.4.0 at commit `8334b15`.
 
 ## The two MCP clients of VS Code
 
@@ -23,7 +23,7 @@ The Local harness needs these properties of a server<sup>[7](#ref-7)</sup>. The 
 
 | Item | What VS Code needs | What the bridge does | Milestone |
 | --- | --- | --- | --- |
-| R1 | `initialize` gets a result with a `capabilities` object, and `serverInfo` with `name` and `version`. Without `capabilities.tools`, VS Code never sends `tools/list`. VS Code ignores the `protocolVersion` of the result. | The bridge makes the result from the `server/discover` result of the upstream server. Without server information from the upstream server, `serverInfo` has the value of `--name` and the version of the bridge. The default name is the file name of the upstream command without its extension. VS Code makes the ids of the tools and the keys of the tool approvals from this name. | M1 |
+| R1 | `initialize` gets a result with a `capabilities` object, and `serverInfo` with `name` and `version`. Without `capabilities.tools`, VS Code never sends `tools/list`. VS Code ignores the `protocolVersion` of the result. | The bridge makes the result from the `server/discover` result of the upstream server. Without server information from the upstream server, `serverInfo` has the value of `--name` and the version of the bridge. The default name is the file name of the upstream command without its extension, or the host of the URL. VS Code makes the ids of the tools and the keys of the tool approvals from this name. | M1, M4 |
 | R2 | VS Code sends `notifications/initialized`. `logging/setLevel` can come before it. | The bridge answers `ping` and `logging/setLevel` itself in each state. `notifications/initialized` opens the listen stream when the `initialize` result declares a list change or `resources.subscribe`. | M1, M3 |
 | R3 | The requests have no `_meta` keys for the protocol version or the capabilities. The `_meta` of `tools/call` has only `progressToken` (a unique string), `vscode.conversationId`, `vscode.requestId`, `traceparent` and `tracestate`. A list request has `{}` and an optional `cursor`. | The client of zig-sdk adds the `_meta` keys of revision 2026-07-28 to each upstream request. The progress token stays with the bridge. From M3, `traceparent`, `tracestate` and the `vscode.` keys go to the upstream server. | M1, M3 |
 | R4 | No `nextCursor: null`. VS Code asks for the next page while the result has `nextCursor`, also when its value is null. | A list result loses each `nextCursor` that is not a string. | M1 |
@@ -41,13 +41,15 @@ The Local harness needs these properties of a server<sup>[7](#ref-7)</sup>. The 
 | C3 | Each request has `_meta.progressToken: 0`. | The integer 0 is a valid progress token. The bridge keys the progress by request, and never by token. | M1 |
 | C4 | A late answer to `server/discover` can come before an `initialize` on the same connection. | The bridge answers `server/discover` at once, without the upstream server. Thus no late answer occurs. | M1 |
 
+A zig-sdk server that calls `vscode.serveStdio` answers `server/discover` itself by default. The section [The Copilot harness and an embedded server](#the-copilot-harness-and-an-embedded-server) gives the details.
+
 ## Features that VS Code uses (O1 to O11)
 
 VS Code uses these features when the server declares them.
 
 | Item | What VS Code does | What the bridge does | Milestone |
 | --- | --- | --- | --- |
-| O1 | `elicitation/create` in form mode and in URL mode<sup>[12](#ref-12)</sup>. A URL elicitation needs an `elicitationId`, and VS Code reads `notifications/elicitation/complete`. | The bridge sends each elicitation of the upstream server to VS Code. A URL elicitation gets an `elicitationId`, and VS Code gets `notifications/elicitation/complete` after the step. | M2 |
+| O1 | `elicitation/create` in form mode and in URL mode<sup>[12](#ref-12)</sup>. A URL elicitation needs an `elicitationId`, and VS Code reads `notifications/elicitation/complete`. | The bridge sends each elicitation of the upstream server to VS Code. A URL elicitation gets an `elicitationId`, and VS Code gets `notifications/elicitation/complete` after the step. From M4, a sign-in after `notifications/initialized` is also a URL elicitation. | M2, M4 |
 | O2 | `sampling/createMessage`, with the consent of the user, and only text, image and audio content. VS Code ignores `tools` and `includeContext`. A refusal of the user gives the error -32000. | The bridge refuses a sampling request with `tools`, `toolChoice` or a tool content block, because VS Code declares no `sampling.tools`. It does not examine `includeContext`. The error of VS Code goes to the original request. | M2 |
 | O3 | `roots/list` gives the folders of the workspace as `file://` URIs. | The upstream server gets only the roots with a `file://` URI. | M2 |
 | O4 | Progress with the token of VS Code. | The progress of all rounds goes to VS Code with the token of VS Code. Without a token, the bridge drops the progress. | M1 |
@@ -56,7 +58,7 @@ VS Code uses these features when the server declares them.
 | O7 | `resources/subscribe` and `notifications/resources/updated`. VS Code never sends `resources/unsubscribe`. | The bridge adds the URI to the listen stream, and it sends each update of the resource to VS Code. It also accepts `resources/unsubscribe`. | M3 |
 | O8 | VS Code sends `completion/complete` also when the server does not declare `completions`. | The bridge always forwards `completion/complete`. An upstream error, for example -32601, goes to VS Code without a change. | M1 |
 | O9 | Prompts and resources. | The bridge forwards `prompts/list`, `prompts/get`, `resources/list`, `resources/templates/list` and `resources/read`. From M2, `prompts/get` and `resources/read` can ask for input. | M1, M2 |
-| O10 | `instructions`, `title` and the annotations. An icon with a `data:` URI always shows. VS Code drops the `http:` and `https:` icons of a stdio server, and it gives `file:` icons the trust of a local process. | The `initialize` result keeps `instructions`, and the `title`, `icons`, `description` and `websiteUrl` of the server information. The results keep the annotations and the icons. For an HTTPS upstream, M4 removes the `file:`, `http:` and `https:` icons. | M1, M4 (planned) |
+| O10 | `instructions`, `title` and the annotations. An icon with a `data:` URI always shows. VS Code drops the `http:` and `https:` icons of a stdio server, and it gives `file:` icons the trust of a local process. | The `initialize` result keeps `instructions`, and the `title`, `icons`, `description` and `websiteUrl` of the server information. The results keep the annotations and the icons. For an upstream server at a URL, VS Code gets only the icons with a `data:` URI. | M1, M4 |
 | O11 | MCP Apps<sup>[14](#ref-14)</sup>: the extension `io.modelcontextprotocol/ui` and the `ui://` resources. | The extensions go to the two sides, except the Tasks extension. `structuredContent` stays as the upstream server sent it, because an app reads it. A `ui://` resource reaches VS Code with `resources/read`. | M1 |
 
 Revision 2026-07-28 has no `ping` from the server to the client, and the bridge never sends one. The bridge answers each `ping` of VS Code with `{}`.
@@ -70,14 +72,17 @@ Revision 2026-07-28 has no `ping` from the server to the client, and the bridge 
 | VS Code cannot show a form without a property, for example a confirmation. | VS Code gets a form with the message of the server and one choice, Continue. | M2 |
 | VS Code does not examine the accepted content of a form against its schema. It also opens URLs with other schemes, such as `file:`, `vscode:` and `command:`. | The bridge examines the content before the upstream server gets it. It sends a URL to VS Code only with `https`, or with `http` and a loopback host. | M2 |
 | VS Code opens each URL in the `data.elicitations` of the error -32042. | An upstream -32042 becomes -32603 without `data`. | M1 |
-| After a tool call, VS Code lists the tools again before the next turn only when the list change comes before the result<sup>[15](#ref-15)</sup>. | On a stdio upstream, the bridge writes the events of the listen stream in the order of the upstream server, relative to the responses. | M3 |
+| After a tool call, VS Code lists the tools again before the next turn only when the list change comes before the result<sup>[15](#ref-15)</sup>. | On a stdio upstream, the bridge writes the events of the listen stream in the order of the upstream server, relative to the responses. On an upstream server at a URL, the listen stream and the call are different HTTP requests, and the bridge gives no such order. | M3 |
 | VS Code lists the tools and the prompts at the same time as `notifications/initialized`. A change before the first listen stream reaches no stream. | After the acknowledgment of the first stream, VS Code gets one list change for each declared list. | M3 |
 | VS Code reads the updates of a resource only after the response to `resources/subscribe`. | The response `{}` goes out before the first update of the new listen stream. | M3 |
 | VS Code 1.140 marks `.vscode/mcp.json` "Deprecated" in Add Server. It also reads `.mcp.json` and `$COPILOT_HOME/mcp-config.json`. | The examples on this page use `.vscode/mcp.json`, because only this file has password inputs for secrets. | M1 (documentation) |
+| VS Code does not give its setting `http.proxy` to a stdio server. | The URL form reads the proxy from `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY`. | M4 |
 
 ## When the upstream server stops
 
-The bridge never starts the upstream server again itself. When the upstream server stops and stdin is still open, the bridge writes an error line to stderr. It answers each request in flight with -32603 and the message of the cause `upstream_exited`. Then it exits with code 1. VS Code shows "Process exited with code 1", and it starts the bridge again at the next tool call.
+The bridge never starts the upstream server again itself. When the upstream command stops and stdin is still open, the bridge writes an error line to stderr. It answers each request in flight with -32603 and the message of the cause `upstream_exited`. Then it exits with code 1. VS Code shows "Process exited with code 1", and it starts the bridge again at the next tool call.
+
+An upstream server at a URL never stops the bridge. A failed request gets an error, and the next requests continue.
 
 ## The stop sequence of VS Code
 
@@ -85,7 +90,7 @@ VS Code stops a stdio server in these steps<sup>[16](#ref-16)</sup>. The bridge 
 
 | Time after the end of stdin | What VS Code does | What the bridge does |
 | --- | --- | --- |
-| 0 s | VS Code closes the stdin of the bridge. | The bridge starts its watchdog. It cancels each request in flight without a response, and it stops the listen stream. After at most `shutdown_grace` (2 s), it stops the upstream server and exits with code 0. |
+| 0 s | VS Code closes the stdin of the bridge. | The bridge starts its watchdog. It cancels each request in flight without a response, a sign-in that waits for the browser, and the listen stream. After at most `shutdown_grace` (2 s), it stops the upstream server and exits with code 0. |
 | 8 s | Nothing. | If the bridge did not stop yet, the watchdog writes a warning line. On POSIX, it sends a kill signal to the process group of the upstream server. Then the bridge exits with code 0. |
 | 10 s | On POSIX, VS Code sends a termination signal to each process of the tree. On Windows, VS Code does nothing at this time. | The bridge has no handler for the termination signal. |
 | 20 s | VS Code stops the process tree by force. | Nothing. |
@@ -159,39 +164,254 @@ VS Code 1.140 also reads these files:
 
 The `copilot` command line tool and the Copilot harness also read these files. Never write a secret in a `.mcp.json` file that you commit to a repository.
 
+### The URL form
+
+With a URL in place of `--` and a command, the bridge connects to the upstream server at the URL over Streamable HTTP<sup>[18](#ref-18)</sup> (M4). The URL uses `https`, or `http` with a loopback host, for example `localhost`, a name that ends in `.localhost`, an address in `127.0.0.0/8` or `[::1]`. The URL has no user information and no fragment.
+
+```json
+{
+  "servers": {
+    "remote": {
+      "type": "stdio",
+      "command": "/abs/path/mcp-bridge-vscode",
+      "args": ["https://mcp.example.com/mcp"]
+    }
+  }
+}
+```
+
+When the server accepts a static token, give the token in an environment variable from a password input. Then name the variable with `--header-env`. Never write the token in `args`.
+
+```json
+{
+  "inputs": [
+    { "type": "promptString", "id": "api-auth", "description": "Authorization header", "password": true }
+  ],
+  "servers": {
+    "remote": {
+      "type": "stdio",
+      "command": "/abs/path/mcp-bridge-vscode",
+      "args": ["--header-env", "Authorization=API_AUTH", "https://mcp.example.com/mcp"],
+      "env": { "API_AUTH": "Bearer ${input:api-auth}" }
+    }
+  }
+}
+```
+
+A static `Authorization` header disables the sign-in. Without such a header, the bridge signs in when the server asks for it. The section [Sign-in and accounts](#sign-in-and-accounts) gives the rules.
+
+The client secret of a pre-registered client comes from the environment variable `MCP_BRIDGE_CLIENT_SECRET`. A client with a secret needs `--client-issuer`, so that the secret goes only to that authorization server:
+
+```json
+{
+  "inputs": [
+    { "type": "promptString", "id": "client-secret", "description": "Client secret", "password": true }
+  ],
+  "servers": {
+    "remote": {
+      "type": "stdio",
+      "command": "/abs/path/mcp-bridge-vscode",
+      "args": ["--client-id", "my-client", "--client-issuer", "https://auth.example.com", "https://mcp.example.com/mcp"],
+      "env": { "MCP_BRIDGE_CLIENT_SECRET": "${input:client-secret}" }
+    }
+  }
+}
+```
+
+The `oauth` keys of an HTTP server entry in `mcp.json`, for example `clientId` and `enterpriseManaged`, do not apply to the stdio entry of the bridge. The bridge does not support the enterprise-managed authorization of VS Code. When a server accepts a static token, use `--header-env` with `Authorization` in its place.
+
 ### Options of the bridge
+
+The command line has these forms:
 
 ```
 mcp-bridge-vscode [options] -- <command> [args...]
+mcp-bridge-vscode [options] <url>
+mcp-bridge-vscode logout [--account <label>] <url>
+mcp-bridge-vscode logout --all
 ```
+
+These options apply to each form that serves VS Code:
 
 | Option | What it does | Default |
 | --- | --- | --- |
-| `--name <name>` | The server name for VS Code when the upstream server sends no name. | The file name of `<command>` without its extension |
+| `--name <name>` | The server name for VS Code when the upstream server sends no name. | The file name of `<command>` without its extension, or the host of `<url>` |
 | `--log-level <level>` | The level of the log lines on stderr: `err`, `warn`, `info` or `debug`. | `info` |
 | `--discover-timeout <s>` | The time in seconds for the answer of the upstream server to `server/discover`. | 60 |
-| `--max-line-bytes <n>` | The maximum length of one message in bytes, from 1 to 1073741824 (1 GiB). The limit applies to the two sides. | 67108864 (64 MiB) |
+| `--max-line-bytes <n>` | The maximum length of one message in bytes, from 1 to 1073741824 (1 GiB). The limit applies to the messages of VS Code and of a stdio upstream server. | 67108864 (64 MiB) |
 | `--help` | Show the usage on stdout. | |
 | `--version` | Show the version on stdout. | |
 
-An option takes its value from the next argument or after an equals sign, for example `--name x` or `--name=x`. When an option occurs two times, the last value applies.
+These options apply only to the URL form (M4):
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `--header-env <name>=<var>` | Send the header `<name>` with the value of the environment variable `<var>` of the bridge. Use it for a secret. A variable that is not set is an error. | |
+| `--header <name>:<value>` | Send the header `<name>` with `<value>`. VS Code writes the command line to its log, and the process list shows it. Never use it for a secret. | |
+| `--max-response-bytes <n>` | The maximum length of one JSON response or one event of a stream from the upstream server, from 1 to 1073741824 (1 GiB). | 67108864 (64 MiB) |
+| `--ca-file <path>` | Also trust the CA certificates of this PEM file, for the MCP requests and for the requests of the sign-in. The bridge always trusts the CA certificates of the system. | |
+| `--client-id <id>` | Use this client ID, which the authorization server issued. The client secret comes from `MCP_BRIDGE_CLIENT_SECRET`. | |
+| `--client-issuer <url>` | The issuer of `--client-id`. A client with a secret needs it. | |
+| `--client-metadata-url <url>` | Use the client ID metadata document at this URL. | The document of the bridge |
+| `--redirect-port <port>` | The port of the redirect URI `http://127.0.0.1:<port>/callback`. | 41894 |
+| `--account <label>` | The account of the stored sign-in: 1 to 64 letters, digits, `-`, `.`, `_`, `@` or `+`. | `default` |
+| `--token-store <store>` | Where the bridge keeps the tokens: `auto`, `keychain`, `file` or `memory`. | `auto` |
+| `--token-key-file <path>` | The file with the key of the file store. Only your account can read it. | |
+| `--no-browser` | Do not open a browser. Write the URL of the sign-in to stderr. After `notifications/initialized`, VS Code still gets the URL in a URL elicitation. | |
+| `--sign-in-timeout <s>` | The time in seconds for the sign-in in the browser. | 300 |
+
+A static `Authorization` header (from `--header-env` or `--header`) and the sign-in options exclude each other. The bridge refuses the headers that zig-sdk or the HTTP connection sets, for example `Host`, `Content-Type` and `Accept`. It also refuses each name that starts with `mcp-`, and `Proxy-Authorization`. The executable has no option that permits `http` to other hosts, and no option that disables a check of the sign-in. An option of the URL form with `--` and a command is an error.
+
+`logout` takes `--account`, `--all`, `--redirect-port`, `--token-store`, `--token-key-file`, `--ca-file` and `--log-level`. An option takes its value from the next argument or after an equals sign, for example `--name x` or `--name=x`. When an option occurs two times, the last value applies. Each `--header` and each `--header-env` adds one header.
+
+For the URL form, `server/discover` waits for `--discover-timeout` and `--sign-in-timeout` together when a sign-in can start. A sign-in can start when the store has no access token for the account that is valid for more than one minute.
 
 | Exit code | Cause |
 | --- | --- |
 | 0 | Stdin ended, and the bridge stopped. The watchdog also exits with code 0. |
-| 1 | The upstream server stopped, or the bridge has an internal error. |
-| 2 | The arguments are not valid. The bridge writes the cause and the usage to stderr. |
+| 1 | The upstream command stopped, or the bridge has an internal error. An upstream server at a URL never stops the bridge. |
+| 2 | The arguments are not valid. The code is also 2 for a missing variable of `--header-env` and for a `--ca-file` that the bridge cannot use. It is also 2 for a token store that does not open. The bridge writes the cause to stderr, and for arguments that are not valid also the usage. |
 
-### Remote windows
+The exit code of `logout` is 0 when the deletion succeeded, also when there was nothing to delete. It is 1 when a deletion failed, and 2 for arguments that are not valid or for a `--ca-file` that the bridge cannot use. With `--token-store keychain` or `file`, a store that does not open also gives 2. With `auto`, `logout` skips a store that does not open.
 
-A remote window of VS Code connects to a host over Secure Shell, to WSL or to a dev container. In such a window, a server of the workspace configuration or of the remote user configuration runs on the remote host. A server of the local user configuration runs on the local computer. For a server on the remote host, put the bridge and the upstream server on that host. VS Code for the Web cannot start stdio servers, thus the bridge does not operate there.
+## Sign-in and accounts
 
-### Planned forms
+An upstream server at a URL can ask for a sign-in with the status 401 or 403. The bridge then signs in at the authorization server of the upstream server with OAuth<sup>[19](#ref-19)</sup> and PKCE. These steps occur:
 
-- M4 (planned): `mcp-bridge-vscode <https-url>` connects to an upstream server over HTTPS, with OAuth sign-in. The secret values of the headers come from environment variables, not from `args`.
-- M5 (planned): an API puts the bridge into a zig-sdk server. Then one executable serves the two revisions, without the separate bridge process.
+1. The bridge listens for the redirect on `http://127.0.0.1:<port>/callback`, before the browser opens.
+2. It writes `mcp-bridge-vscode: sign in at <url>` to stderr. The Output channel shows the line.
+3. Before `notifications/initialized`, the bridge opens the URL in the browser. With `--no-browser`, it only writes the line.
+4. After `notifications/initialized`, VS Code gets a URL elicitation with the URL. VS Code shows the full URL and asks you.
+5. When you accept, VS Code opens the URL. The bridge never opens the browser itself then.
+6. You sign in, and the browser goes to the redirect URI. The bridge gets the code and the tokens.
 
-The [Roadmap](Roadmap) gives the details of these milestones.
+A sign-in has a time limit, `--sign-in-timeout` (300 s). When you decline a URL elicitation, the request gets an error. Then for 60 s, the bridge asks no new question, and each sign-in fails at once. When VS Code does not declare URL elicitation, a sign-in after `notifications/initialized` fails, and a restart of the server signs in again.
+
+The authorization server shows the name `mcp-bridge-vscode (zig-bridge-sdk)` on its consent page. The bridge gets a client ID in this order<sup>[20](#ref-20)</sup>:
+
+1. `--client-id`: a client that you registered with the exact redirect URI of the bridge.
+2. A client ID metadata document. The default is the document of the bridge on GitHub Pages.
+3. Dynamic client registration, when the authorization server does not use the document.
+
+The document of the bridge is at `https://christianpresley.github.io/zig-bridge-sdk/vscode/client.json`. It lists only the redirect URI `http://127.0.0.1:41894/callback`. Thus with a different `--redirect-port` and no registration option, the bridge uses dynamic client registration. `--client-metadata-url` gives a different document, which must list the redirect URI of the bridge. Two servers with a sign-in in one `mcp.json` need different redirect ports, because only one program can listen on a port.
+
+The bridge keeps one stored sign-in for each server URL, account and redirect URI. `--account <label>` keeps the sign-ins of two accounts apart, for example a work account and a personal account.
+
+### Steps to sign out
+
+1. Run `mcp-bridge-vscode logout <url>` with the URL and the options of the server entry.
+2. For an account that is not `default`, add `--account <label>`.
+3. To delete each stored sign-in of the bridge, run `mcp-bridge-vscode logout --all`.
+4. Run **MCP: Restart Server** in VS Code. The next request signs in again.
+
+`logout` does not tell the authorization server. When the store has no index entry for the URL, `logout` reads the protected resource metadata of the server. It deletes a sign-in only when the resource of that metadata covers the URL. When `logout` cannot run, delete the entries yourself:
+
+| Store | How to delete the entries |
+| --- | --- |
+| Windows Credential Manager | Delete each generic credential whose name starts with `zig-bridge-sdk/mcp-bridge-vscode/`. A large entry has more credentials that end in `/1`, `/2` and so on. `cmdkey /list` shows them, and `cmdkey /delete:<name>` deletes one. |
+| macOS Keychain | Run `security delete-generic-password -s zig-bridge-sdk/mcp-bridge-vscode` until it finds no more items. |
+| Secret Service on Linux | Run `secret-tool clear service zig-bridge-sdk/mcp-bridge-vscode`. |
+| File store | Delete the token directory: `%LOCALAPPDATA%\zig-bridge-sdk\vscode\tokens` on Windows, else `$XDG_STATE_HOME/zig-bridge-sdk/vscode/tokens` or `~/.local/state/zig-bridge-sdk/vscode/tokens`. |
+
+When the authorization server forgets a stored client, the sign-in page can show an error and send no redirect. The sign-in then ends at its time limit, and the error tells you to run `logout`.
+
+## Token storage
+
+`--token-store auto` uses the first store that works:
+
+1. The keychain of the host: Windows Credential Manager, the macOS Keychain or the Secret Service on Linux.
+2. Encrypted files, with a key of 64 hexadecimal digits from outside the token directory.
+3. Memory. Then you sign in at each start of the server.
+
+The keychain service is `zig-bridge-sdk/mcp-bridge-vscode`. On Linux without a display, the bridge shows no unlock prompt of the keychain. When the keychain stops to answer later, the bridge uses the next store for the rest of the process. The key of the file store comes from the environment variable `MCP_BRIDGE_TOKEN_KEY`, or from the file of `--token-key-file`. A password input can give the variable, and the key file must be private to your account.
+
+`--token-store keychain`, `file` and `memory` use only that store. A store that does not open is then an error. At the start, the bridge writes one line that names the store. The file store protects the tokens against other accounts of the host and against a copy of the token directory alone. It does not protect them against a program that runs as your account.
+
+## Environment limits
+
+- Proxies: the URL form uses the proxy of `HTTPS_PROXY` or `ALL_PROXY` for the MCP requests and for the requests of the sign-in. `NO_PROXY` names the hosts without a proxy, and a loopback host never uses a proxy. Put the user and the password of the proxy into the proxy URL. Set the variables in the `env` of the server entry, or in the environment of VS Code.
+- The sandbox of VS Code: with `sandboxEnabled`, the sandbox blocks the browser and the redirect port of the sign-in. The variable `SANDBOX_RUNTIME=1` tells the bridge. Without a usable stored token, `initialize` then fails at once with an error that names the sandbox. Disable the sandbox for a server at a URL that needs a sign-in.
+- Remote windows: a remote window of VS Code connects to a host over Secure Shell, to WSL or to a dev container. In such a window, a server of the workspace configuration or of the remote user configuration runs on the remote host. A server of the local user configuration runs on the local computer. For a server on the remote host, put the bridge and the upstream server on that host.
+- The sign-in on a remote host: the bridge opens the browser with the `$BROWSER` helper of VS Code. When the browser does not open, open the URL of the sign-in line in the Output channel. The redirect of the browser must reach the redirect port on the remote host. VS Code can forward the port, or you can forward it in the Ports view.
+- Tokens on a remote host: the tokens of a server on a remote host stay on that host. A rebuild of a dev container deletes them, unless the token directory is on a volume.
+- Shared hosts: on a POSIX host, other users can read the command lines of the processes. The browser opener gets the URL of the sign-in as its argument. Another user of the host can then send a redirect with the code of a different account to the bridge. On a host that other users share, use `--no-browser`, and open the URL of the sign-in line yourself.
+- VS Code for the Web cannot start stdio servers, thus the bridge does not operate there.
+
+## The bridge in a zig-sdk server
+
+From M5, a server that you write with zig-sdk can put the bridge into its own executable. Call `vscode.serveStdio` in place of `mcp.transport.stdio.serve`. Then one executable serves the Local harness, the Copilot harness and each other client of revision 2026-07-28 on stdio. You do not need `mcp-bridge-vscode` for that server. The first request of the client selects the path of the connection:
+
+- `initialize` selects the bridge. Its upstream server is your server in the same process, through `mcp.transport.memory.ClientLink` of zig-sdk.
+- Each other message selects the stdio transport of zig-sdk, without the bridge. A line that is not valid JSON-RPC also selects it.
+- A `server/discover` before the first other request selects no path. The option `discover` tells who answers it.
+
+### Steps to put the bridge into your server
+
+1. Add the package to the `build.zig.zon` of your server with `zig fetch --save=bridge_sdk`.
+2. In `build.zig`, import the modules `vscode` and `mcp` of the package.
+3. Take `mcp` only from this package. A second pin of zig-sdk gives a second `mcp` module.
+4. In your `main`, give your server to `vscode.serveStdio`.
+5. In `.vscode/mcp.json`, write the absolute path of your executable as the `command` of the entry.
+
+The imports of `build.zig`:
+
+```zig
+const dep = b.dependency("bridge_sdk", .{ .target = target, .optimize = optimize });
+exe.root_module.addImport("vscode", dep.module("vscode"));
+exe.root_module.addImport("mcp", dep.module("mcp"));
+```
+
+The `main` of the server:
+
+```zig
+const std = @import("std");
+const vscode = @import("vscode");
+const mcp = @import("mcp");
+
+pub fn main(init: std.process.Init) !void {
+    var server = try mcp.Server.init(init.gpa, init.io, .{ .info = .{ .name = "my-server", .version = "1.0.0" } });
+    defer server.deinit();
+    // Add the tools, the prompts and the resources here.
+    try vscode.serveStdio(init.io, init.gpa, &server, .{});
+}
+```
+
+The server entry has no `args` for the bridge:
+
+```json
+{
+  "servers": {
+    "demo": { "type": "stdio", "command": "/abs/path/your-server" }
+  }
+}
+```
+
+The [Package Model](Package-Model#the-mcp-module-and-embedders) page tells why the `mcp` module must come from the package. The example in `examples/consumer/` is a complete program. The CI job `consumer` builds it from a tarball of the package.
+
+### Limits in the process
+
+The two paths take their limits from `server.options.limits` of your server, not from the defaults of `mcp-bridge-vscode`. These limits are the line length, the depth, the requests in flight and `shutdown_grace`. The paths have these differences:
+
+- On the legacy path, a line that is too long gets -32600. On the first line and on the modern path, `vscode.serveStdio` drops it without a response.
+- On the legacy path, a handler sees `ctx.kind == .memory`, and the rate limits of your server see no caller (`Peer.unknown`). On the modern path, a handler sees `.stdio`, and the rate limits see one caller for the connection.
+- On the two paths, a request above the limit of requests in flight gets -32603 at once.
+
+On the legacy path, these rules of the memory link apply:
+
+- The handler of a request runs on the task of the request of VS Code. Only a cancellation of VS Code and the end of stdin stop it.
+- A request has no time limit in the process. The wait for the answers of VS Code to an input request keeps its limit of 1 h.
+- A change of your server, for example `setToolEnabled`, writes its list change to VS Code on the task that makes the change, before the result. While VS Code does not read stdout, each event and each new listen stream of your server waits.
+- The listen stream, the subscriptions, the log level and the input requests operate as in `mcp-bridge-vscode`.
+
+At the end of stdin, `vscode.serveStdio` ends the listen streams and stops in a bounded time. On the legacy path, the bridge cancels the requests in flight at once, as `mcp-bridge-vscode` does. On the modern path, the requests in flight get at most `shutdown_grace` (2 s by default). Then the function fires the cancel tokens of the requests that are left. On the two paths, it then cancels the tasks that are left and returns.
+
+Only a handler that does not examine its cancel token and has no cancel point can keep the process alive. `mcp-bridge-vscode` has a watchdog for this case, but `vscode.serveStdio` has none.
+
+### The Copilot harness and an embedded server
+
+The Copilot harness sends `server/discover` first. By default (`.discover = .answer`), your server answers it, and the harness takes the modern path. The harness has no MRTR yet<sup>[5](#ref-5)</sup>, thus a tool that asks for input cannot complete there. The other tools operate.
+
+To change this, give `.{ .discover = .refuse }` to `vscode.serveStdio`. The harness then gets -32601 for `server/discover` and sends `initialize`, and the bridge does the MRTR rounds for it. With this option, a client of revision 2026-07-28 that needs a `server/discover` result cannot use your server. A client that sends its requests without `server/discover` still takes the modern path.
 
 ## The harness that each milestone serves
 
@@ -200,14 +420,14 @@ The [Roadmap](Roadmap) gives the details of these milestones.
 | M1 | The bridge forwards the requests for tools, prompts, resources and completion. The harness lists and calls the tools. | The harness gets -32601 for `server/discover`, and then it sends `initialize`. It lists and calls the tools. |
 | M2 | The tools, the prompts and the resources that ask for input complete. | The tools that ask for input complete, although the harness has no support for MRTR. The harness declares no roots, thus a roots input request fails. |
 | M3 | After a call that changes the tools, the harness lists the tools again before the next turn of the same chat request. An editor of a resource shows the changes of the resource. | The bridge sends the same notifications. The project has no manual check of them with this harness yet. |
-| M4 (planned) | An upstream server at an HTTPS URL, with OAuth sign-in. | The same URL form, in the same entry of the configuration. |
-| M5 (planned) | In a zig-sdk server that embeds the bridge, the `initialize` of the harness goes to the bridge. | By default, the embedded server answers `server/discover` itself. The harness then speaks revision 2026-07-28, and a tool that asks for input cannot complete<sup>[5](#ref-5)</sup>. The option `.discover = .refuse` sends the harness to the bridge. |
+| M4 | An upstream server at an HTTPS URL, with OAuth sign-in. The first sign-in opens the browser during `initialize`. A later sign-in is a URL elicitation. | The same URL form, in the same entry of the configuration. The harness declares URL elicitation (C2), thus a later sign-in is also a URL elicitation. |
+| M5 | A zig-sdk server that calls `vscode.serveStdio` serves the harness without `mcp-bridge-vscode`. The `initialize` of the harness goes to the bridge in the process of the server. | By default, the embedded server answers `server/discover` itself. The harness then speaks revision 2026-07-28, and a tool that asks for input cannot complete<sup>[5](#ref-5)</sup>. The option `.discover = .refuse` sends the harness to the bridge. |
 
 ## Troubleshooting
 
-VS Code writes the messages of each MCP server to an Output channel. The channel also has the stderr lines of the bridge and of the upstream server, each at the Warning level. Each line of the bridge has the form `mcp-bridge-vscode: <scope>: <level>: <text>`. A line without this start comes from the upstream server.
+VS Code writes the messages of each MCP server to an Output channel. The channel also has the stderr lines of the bridge and of the upstream server, each at the Warning level. Each line of the bridge has the form `mcp-bridge-vscode: <scope>: <level>: <text>`. The sign-in line has the form `mcp-bridge-vscode: sign in at <url>`. A line without one of these starts comes from the upstream server.
 
-The scope `bridge` is the core module, and the scope `vscode` is the executable. The scopes `mcp_client`, `mcp_stdio` and `mcp_router` come from zig-sdk. An error line about the arguments names the option, but never its value.
+The scope `bridge` is the core module, and the scope `vscode` is the executable. The scopes `mcp_client`, `mcp_stdio` and `mcp_router` come from zig-sdk. An error line about the arguments names the option, the header or the environment variable, but never a value.
 
 ### Steps to see more lines
 
@@ -221,17 +441,19 @@ The scope `bridge` is the core module, and the scope `vscode` is the executable.
    "args": ["--log-level", "debug", "--", "/abs/path/your-server"]
    ```
 
-At the debug level, the bridge writes one line for each upstream exchange: `upstream request <id> (<method>, round <n> of client request <id>): <outcome> after <ms> ms`. The line has no content of a frame. Other debug lines name each request of the bridge to VS Code, such as `request <id> (<method>): sent elicitation/create to the client as request "b-1"`.
+6. For the URL form, put `--log-level debug` before the URL.
+
+At the debug level, the bridge writes one line for each upstream exchange: `upstream request <id> (<method>, round <n> of client request <id>): <outcome> after <ms> ms`. The line has no content of a frame. Other debug lines name each request of the bridge to VS Code, such as `request <id> (<method>): sent elicitation/create to the client as request "b-1"`. The debug lines never have a header value, a token or the query of the redirect.
 
 ### Messages in the Output channel
 
 | Message | What it means |
 | --- | --- |
 | ``Waiting for server to respond to `initialize` request...`` | VS Code sent `initialize` and has no response yet. The bridge answers after the upstream server answers `server/discover`, or after `--discover-timeout` (60 s). If the message stays, examine the stderr lines of the upstream server. |
-| `mcp-bridge-vscode: bridge: info: initialize from <name> <version>` | VS Code sent `initialize`. The bridge starts the upstream command. |
+| `mcp-bridge-vscode: bridge: info: initialize from <name> <version>` | VS Code sent `initialize`. The bridge starts the upstream command, or makes the HTTP client for the URL. |
 | `mcp-bridge-vscode: bridge: info: the upstream server is ready` | The upstream server answered `server/discover`, and VS Code gets the `initialize` result. |
 | `mcp-bridge-vscode: bridge: warning: cannot start the upstream command: <error>` | The bridge cannot start `<command>`, and VS Code gets an error for `initialize`. Examine the path of the command in `args`. |
-| `mcp-bridge-vscode: bridge: warning: server/discover failed: <error>` | The upstream server did not answer `server/discover`, or it answered with an error. VS Code gets an error for `initialize`. |
+| `mcp-bridge-vscode: bridge: warning: server/discover failed: <error>` | The upstream server did not answer `server/discover`, or it answered with an error. VS Code gets an error for `initialize`. For an upstream server at a URL, the line can end with the HTTP status, for example `(HTTP status 404)`. |
 | `mcp-bridge-vscode: bridge: info: still waiting for the upstream server: <method> (request <id>, <n> s)` | The upstream server did not answer the request in 10 s. The line comes again each 30 s until the response or the time limit. |
 | `mcp-bridge-vscode: bridge: warning: request <id> (<method>): no response in <limit>` | The request had no response in its time limit. VS Code gets -32603. |
 | `mcp-bridge-vscode: bridge: warning: rejected request <id> (<method>): too many requests in flight` | VS Code sent a new request at the limit of requests in flight. The request gets -32603 at once. |
@@ -249,15 +471,36 @@ At the debug level, the bridge writes one line for each upstream exchange: `upst
 | `mcp-bridge-vscode: bridge: info: the upstream server ended the listen stream. A new stream follows in <time>.` | The upstream server ended the listen stream with a result. The bridge opens a new stream after the wait. |
 | `mcp-bridge-vscode: bridge: warning: the upstream server refused the listen stream with the error <code>: <message>. The bridge sends no more list changes.` | VS Code gets no more notifications until the next change of the subscriptions. |
 | `mcp-bridge-vscode: bridge: warning: the listen stream for a change of the subscriptions failed: <error>` | The new stream of `resources/subscribe` or `resources/unsubscribe` failed before its acknowledgment. VS Code gets an error, and the old subscriptions stay. |
+| `mcp-bridge-vscode: bridge: warning: the listen stream ended with the HTTP status <n>. A new stream follows in <time>.` | The upstream server or a proxy answered the listen stream with the status 408, 429 or 5xx, but not 501. The bridge opens a new stream after the wait. |
+| `mcp-bridge-vscode: bridge: warning: the listen stream failed with the HTTP status <n>. A new stream follows after the next sign-in.` | The sign-in of the listen stream did not complete. The next sign-in of a different request opens the stream again. |
+| `mcp-bridge-vscode: bridge: info: a sign-in completed. The bridge opens the listen stream again.` | A different request signed in after the listen stream failed with 401 or 403. |
 | `mcp-bridge-vscode: mcp_stdio: warning: stdio server exited (exit code <n>); no restart is left` | zig-sdk writes this line when the upstream server stops. The line of the bridge about the exit comes after it. |
 | `mcp-bridge-vscode: mcp_router: warning: dropped <frame>: <outcome>` | zig-sdk dropped a frame of the upstream server that it cannot read, for example a frame longer than `--max-line-bytes`. When the frame names a request in flight, that request fails. |
 | `mcp-bridge-vscode: bridge: error: the upstream server exited with code <n>` | The upstream server stopped while VS Code was connected. The bridge answered each request in flight with -32603, and it exits with code 1. On POSIX, the line can name a signal instead of a code. |
 | `mcp-bridge-vscode: vscode: warning: the bridge did not stop in 8 s after the end of stdin, thus it stops now` | A request did not stop after its cancellation. The watchdog stopped the bridge and the upstream server. |
 | `mcp-bridge-vscode: vscode: error: the bridge stopped because of an internal error: <error>` | The bridge has an internal error, and it exits with code 1. |
-| `mcp-bridge-vscode: vscode: error: the option <option> is not known` | The arguments are not valid. The usage comes after the line, and the bridge exits with code 2. The other texts name a missing command, a missing value or a value that is not valid. |
-| `Process exited with code <n>` | The bridge stopped. Code 1 means that the upstream server stopped, or that the bridge has an internal error. Code 2 means that the arguments are not valid. |
+| `mcp-bridge-vscode: vscode: error: the option <option> is not known` | The arguments are not valid. The usage comes after the line, and the bridge exits with code 2. The other texts name a missing command, a missing value, a refused header or a missing variable. |
+| `mcp-bridge-vscode: vscode: error: cannot use the CA certificates of --ca-file: <error>` | The bridge cannot read the file of `--ca-file`, or the file has no certificate that the bridge can use. The bridge exits with code 2. |
+| `mcp-bridge-vscode: vscode: warning: the value of the header <name> is on the command line. ...` | A `--header` has a name that usually carries a secret. Use `--header-env`. |
+| `mcp-bridge-vscode: bridge: warning: cannot make the HTTP client for the upstream server: <error>` | The URL, a proxy variable or the CA certificates are not valid. VS Code gets an error for `initialize`. |
+| `mcp-bridge-vscode: vscode: error: the token store did not open: <cause>` | The store of `--token-store` does not open, or the token key is not valid. `<cause>` tells what to correct. The bridge exits with code 2. |
+| `mcp-bridge-vscode: bridge: info: the tokens are in the keychain of the host (service "zig-bridge-sdk/mcp-bridge-vscode")` | The store of the tokens. Other forms of the line name the token directory of the file store, or tell why the tokens stay in memory. |
+| `mcp-bridge-vscode: bridge: warning: the keychain stopped to answer (<error>). For the rest of the process, ...` | The keychain refused a request after the start, for example because the user locked it. The bridge uses the next store until it stops. |
+| `mcp-bridge-vscode: sign in at <url>` | The upstream server needs a sign-in. When no browser opens, open the URL in a browser. After `notifications/initialized`, VS Code also shows the URL in a URL elicitation. |
+| `mcp-bridge-vscode: bridge: warning: the browser did not open: open the URL of the sign-in line in a browser` | The bridge cannot start a browser, for example on a host without a desktop. Open the URL of the sign-in line yourself. |
+| `mcp-bridge-vscode: bridge: warning: the authorization URL is not valid (<error>), thus the bridge does not open it` | The authorization server sent a URL that is not safe to open. The bridge did not write it and did not open it. Other lines tell of a URL without `state`, or with a different redirect URI. |
+| `mcp-bridge-vscode: bridge: warning: Another program uses the redirect port <n>. ...` | A different program, or a second server with a sign-in, listens on the redirect port. Set a different `--redirect-port` for one of them. |
+| `mcp-bridge-vscode: bridge: warning: The sign-in did not complete in <n> s.` | Nobody completed the sign-in in the browser in the time limit. The error of the request tells what to do. |
+| `mcp-bridge-vscode: bridge: info: The user declined the sign-in.` | You declined the URL elicitation of the sign-in. The request gets an error. For 60 s, the bridge then asks no new question. |
+| `mcp-bridge-vscode: bridge: info: the client did not declare URL elicitation: a later sign-in fails, and a restart of the server signs in again` | This client of VS Code cannot ask you to open a URL. A sign-in after `notifications/initialized` fails at once. |
+| `mcp-bridge-vscode: bridge: warning: The upstream server needs a sign-in, but the bridge runs in the sandbox of VS Code. ...` | `SANDBOX_RUNTIME=1` is set, and the store has no token that the bridge can use. `initialize` fails. A later sign-in writes the line `The bridge runs in the sandbox of VS Code, ...` in its place. Disable the sandbox for this server. |
+| `mcp-bridge-vscode: vscode: info: logout deleted the stored sign-in of the account "<label>". ...` | `logout` deleted the tokens and the client of the account for the URL. Restart the server in VS Code to sign in again. |
+| `mcp-bridge-vscode: vscode: info: logout found no stored sign-in of the account "<label>" for the URL` | The stores have no sign-in of this account for the URL. Give the same URL, `--account` and `--redirect-port` as the server entry. |
+| `Process exited with code <n>` | The bridge stopped. Code 1 means that the upstream command stopped, or that the bridge has an internal error. Code 2 means that the arguments are not valid, that the bridge cannot use `--ca-file`, or that the token store does not open. |
 | `<n> tools have invalid JSON schemas and will be omitted` | VS Code checks the input schema of each tool against JSON Schema draft-07. It does not show the tools that fail. Correct the schemas in the upstream server. |
 | `MPC <code>: <message>` | The server sent an error response. VS Code writes "MPC" in place of "MCP". The [error table](Translation-Rules#error-table) gives the messages of the bridge. A different message comes from the upstream server. |
+
+The repository file `bridges/vscode/README.md` gives each message of the sign-in, of the token stores and of `logout`<sup>[17](#ref-17)</sup>.
 
 ## References
 
@@ -278,3 +521,6 @@ At the debug level, the bridge writes one line for each upstream exchange: `upst
 15. <a name="ref-15"></a> [VS Code issue 261611](https://github.com/microsoft/vscode/issues/261611): The tool list after a tool call that changes it.
 16. <a name="ref-16"></a> [VS Code MCP source](https://github.com/microsoft/vscode/tree/main/src/vs/workbench/contrib/mcp): The MCP client of VS Code.
 17. <a name="ref-17"></a> [`bridges/vscode/README.md`](https://github.com/ChristianPresley/zig-bridge-sdk/blob/main/bridges/vscode/README.md): The build, the configuration and the messages of the `vscode` bridge.
+18. <a name="ref-18"></a> [MCP-HTTP-2026-07-28](https://github.com/ChristianPresley/zig-sdk/wiki/Bibliography#mcp-http-2026-07-28): Streamable HTTP transport 2026-07-28.
+19. <a name="ref-19"></a> [MCP-AUTH-2026-07-28](https://github.com/ChristianPresley/zig-sdk/wiki/Bibliography#mcp-auth-2026-07-28): Authorization overview 2026-07-28.
+20. <a name="ref-20"></a> [MCP-AUTH-CLIENTREG-2026-07-28](https://github.com/ChristianPresley/zig-sdk/wiki/Bibliography#mcp-auth-clientreg-2026-07-28): Client registration 2026-07-28.

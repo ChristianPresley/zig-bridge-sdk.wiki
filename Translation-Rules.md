@@ -1,10 +1,10 @@
 # Translation Rules
 
-<!-- ste: descriptive | reviewed: 2026-10-07 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.4.0-stack@cda66dc bridge-sdk=0.0.0@af8a15d vscode=1.140.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.4.0@8334b15 bridge-sdk=0.0.0@64bb1e2 vscode=1.140.0 -->
 
-This page gives the rules of the core module `bridge` between a client of revision 2025-11-25<sup>[1](#ref-1)</sup> and an upstream server of revision 2026-07-28<sup>[2](#ref-2)</sup>. The rules are in `src/bridge/translate.zig`, `src/bridge/Frontend.zig`, `src/bridge/input.zig` and `src/bridge/notify.zig`<sup>[3](#ref-3)</sup>. The `vscode` bridge for Visual Studio Code (VS Code) applies them with the settings of `vscode.profile`. Each section names the milestone that added its rules. The [VS Code](VS-Code) page tells why VS Code needs them.
+This page gives the rules of the core module `bridge` between a client of revision 2025-11-25<sup>[1](#ref-1)</sup> and an upstream server of revision 2026-07-28<sup>[2](#ref-2)</sup>. The rules are in `src/bridge/translate.zig`, `src/bridge/Frontend.zig`, `src/bridge/input.zig`, `src/bridge/notify.zig` and `src/bridge/embed.zig`<sup>[3](#ref-3)</sup>. The `vscode` bridge for Visual Studio Code (VS Code) applies them with the settings of `vscode.profile`. Each section names the milestone that added its rules. The [VS Code](VS-Code) page tells why VS Code needs them.
 
-**Applies to:** zig-bridge-sdk on `main` at commit `af8a15d`, with the milestones M0 to M3. The `vscode` bridge, and zig-sdk at commit `cda66dc` before its release 0.4.0. The section [Planned rules](#planned-rules-m4-and-m5) names the rules of M4 and M5.
+**Applies to:** zig-bridge-sdk on `main` at commit `64bb1e2`, with the milestones M0 to M5. The `vscode` bridge, and zig-sdk 0.4.0 at commit `8334b15`.
 
 ## The profile
 
@@ -44,7 +44,7 @@ The front end processes the messages of the client with these rules:
 | `resources/subscribe` and `resources/unsubscribe` in `ready` | They change the listen stream (M3). Without `resources.subscribe` in the `initialize` result, or without a listen stream, they get -32601. |
 | A method that the bridge does not know, in `ready` | The request gets -32601. |
 | A request in `closing` | After the loss of the upstream server, the request gets -32603. After the end of the input, it gets no response. `ping`, `logging/setLevel` and `server/discover` keep their rules. |
-| `notifications/initialized` | In `ready`, it opens the listen stream one time, when the `initialize` result declares a list change or `resources.subscribe` (M3). In another state, the front end ignores it. |
+| `notifications/initialized` | In `ready`, it opens the listen stream one time, when the `initialize` result declares a list change or `resources.subscribe` (M3). In another state, the front end ignores it. From M4, it also lets a later sign-in ask the client with a URL elicitation, when the client declared `elicitation.url`. |
 | `notifications/cancelled` | It cancels the request in flight with the `requestId` of the notification. |
 | `notifications/roots/list_changed` | The front end ignores it. The upstream server gets no `roots.listChanged` capability. |
 | Each other notification | The front end ignores it and writes a debug line. |
@@ -54,12 +54,17 @@ The front end processes the messages of the client with these rules:
 
 1. The front end sets the state `initializing`. Params that are not valid give -32602.
 2. It translates the capabilities of the client for the upstream server.
-3. It starts the upstream command. A failure gives the error of the cause `spawn_failed`.
-4. It sends `server/discover`<sup>[4](#ref-4)</sup> with the time limit of `--discover-timeout`, 60 s by default.
-5. It makes the `initialize` result from the discover result.
-6. It sets the state `ready`, and then it writes the result.
+3. It starts the upstream command, or it makes the HTTP client for the URL (M4).
+4. A failure gives the error of the cause `spawn_failed` or `connect_failed`.
+5. It sends `server/discover`<sup>[4](#ref-4)</sup> with the time limit of `--discover-timeout`, 60 s by default.
+6. It makes the `initialize` result from the discover result.
+7. It sets the state `ready`, and then it writes the result.
 
 The state is `ready` before the result goes out, because the next requests of the client can come at once. When a step fails, the front end stops the upstream server and sets the state `awaiting_initialize`. Then it sends the error. The bridge stays open, and the client can send `initialize` again. When the client cancels `initialize`, the front end also returns to `awaiting_initialize`, without a response.
+
+### Sign-in during initialize (M4)
+
+For an upstream server at a URL, a sign-in can start during `server/discover`. It can start when the store has no access token for the account that is valid for more than one minute. Then the time limit of `server/discover` is `--discover-timeout` and `--sign-in-timeout` together. In the sandbox of VS Code (`SANDBOX_RUNTIME=1`), `initialize` then fails at once with the cause `sandbox`. When the time limit of `server/discover` stops a sign-in, the error has the cause `sign_in_timeout`. A challenge that the bridge did not answer gives the error of its cause, for example `registration_unavailable`.
 
 ### The capabilities for the upstream server
 
@@ -81,7 +86,7 @@ The parser also drops a member that does not have the shape of the schema. Thus 
 | --- | --- |
 | `protocolVersion` | `2025-11-25`, the `reply_protocol_version` of the profile. |
 | `capabilities` | The members `tools`, `prompts`, `resources`, `completions`, `logging`, `experimental` and `extensions` of the discover result, when they are objects. `listChanged`, `subscribe` and `logging` stay as the upstream server declared them. The result never has `tasks`, and `extensions` never has the Tasks extension. |
-| `serverInfo` | The `name`, `title`, `version`, `icons`, `description` and `websiteUrl` of `_meta["io.modelcontextprotocol/serverInfo"]` of the discover result. The bridge uses them only when they are valid and the name is not empty. |
+| `serverInfo` | The `name`, `title`, `version`, `icons`, `description` and `websiteUrl` of `_meta["io.modelcontextprotocol/serverInfo"]` of the discover result. The bridge uses them only when they are valid and the name is not empty. For a remote upstream server, `icons` keeps only the icons with a `data:` URI (M4). |
 | `serverInfo` without upstream information | The fallback name and the version of the bridge. The fallback name is the value of `--name`, or the file name of the upstream command without its extension. |
 | `instructions` | A copy, when the discover result has a string. |
 
@@ -116,6 +121,7 @@ These limits also apply:
 - At most 256 requests are in flight, the `max_in_flight_requests` of zig-sdk. The reader never waits. A request above the limit gets -32603 at once.
 - A line has at most `--max-line-bytes` bytes, 64 MiB by default. The limit applies to the client and to the upstream server.
 - A message of the client has at most 64 levels of nesting.
+- For an upstream server at a URL, `--max-response-bytes` limits one JSON response and one event of a stream, 64 MiB by default (M4). A larger message fails its request at once.
 
 ## Result rules (M1)
 
@@ -131,6 +137,7 @@ The bridge applies these rules to each complete result before the client gets it
 | Text mirror | `tools/call` | When `structuredContent` is not null and `content` has no text block, it adds one text block with the serialized `structuredContent`. |
 | `structuredContent` | `tools/call` | It keeps `structuredContent` without a change, whatever its JSON type. The MCP Apps read it. |
 | Strict results | `tools/call` and `tools/list`, with `strict_legacy_results` | It removes a `structuredContent` that is not an object, and each `outputSchema` whose root is not an object schema. The `vscode` profile does not enable this rule. |
+| Icons | The results of a remote upstream server (M4) | The section [Icons of a remote upstream server](#icons-of-a-remote-upstream-server-m4) gives the rule. |
 
 Each other member of a result goes to the client without a change.
 
@@ -144,6 +151,17 @@ The Copilot extension of VS Code stops each chat request when a schema has `type
 - The walk examines `properties`, `patternProperties`, `dependencies`, `dependentSchemas`, `$defs`, `definitions`, `additionalProperties`, `not`, `if`, `then`, `else`, `contains`, `anyOf`, `allOf`, `oneOf`, `prefixItems` and `items`.
 - The walk stops at a depth of 64. It writes an info line for a deeper schema and does not change it.
 - Each change gives one info line with the name of the tool and the JSON pointer (RFC 6901) of the schema.
+
+### Icons of a remote upstream server (M4)
+
+VS Code drops the `http:` and `https:` icons of a stdio server, and it gives `file:` icons the trust of a local process. The icons of a remote server must not get that trust. Thus for a remote upstream server, the bridge applies the rule `IconRule.data_only` in `translate.initializeResult` and `translate.filterIcons`:
+
+- The `serverInfo` of the `initialize` result keeps only the icons with a `data:` URI. The scheme ignores the case.
+- The items of `tools/list`, `prompts/list`, `resources/list` and `resources/templates/list` keep only such icons.
+- The resource links in the `content` of a `tools/call` result and in the `messages` of a `prompts/get` result keep only such icons.
+- An item without an icon after the rule loses its `icons` member.
+
+`Upstream.isRemote` selects the rule. An upstream server at a URL is remote, and a transport of the caller over a network is also remote. A stdio upstream server and the memory link keep each icon (`IconRule.all`).
 
 ## Progress (M1)
 
@@ -184,6 +202,7 @@ Each error of the bridge has a JSON-RPC code<sup>[11](#ref-11)</sup>, a fixed me
 | `invalid_request` | -32602 | `The bridge cannot send the parameters of the request to the upstream server.` | The transport cannot send an argument of the request. |
 | `invalid_meta` | -32602 | `The request has a _meta key that the bridge cannot send to the upstream server.` | zig-sdk refused a `_meta` key. The bridge removes such keys first, thus this error tells of a fault in the bridge. |
 | `spawn_failed` | -32603 | `The bridge cannot start the upstream server. Examine the command in the configuration of the server. See the Output channel of the server.` | The bridge cannot start the upstream command. |
+| `connect_failed` | -32603 | `The bridge cannot make the client for the URL of the upstream server. Examine the URL, the proxy variables and the CA certificates. See the Output channel of the server.` | The bridge cannot make the HTTP client for the URL of the upstream server (M4). |
 | `discover_failed` | The upstream code, else -32603 | `The upstream server did not answer server/discover. It is not an MCP server of revision 2026-07-28, or it does not respond. See the Output channel of the server.` | `server/discover` failed with an upstream error or had no response in its limit. `data.detail` has the upstream message, or the text `no response in <limit>`. |
 | `upstream_exited` | -32603 | `The upstream server process stopped. See the Output channel of the server.` | The child process stopped. Each request in flight and each later request gets this error. |
 | `not_initialized` | -32600 | `The client did not initialize the connection. Send initialize first.` | A request before `ready`, without the modern `_meta`. |
@@ -199,6 +218,22 @@ Each error of the bridge has a JSON-RPC code<sup>[11](#ref-11)</sup>, a fixed me
 | `too_many_input_requests` | -32603 | `The upstream server asked for more inputs at one time than the limit of the bridge.` | One round has more than 16 input requests. |
 | `input_timeout` | -32603 | `The client did not answer the input request of the upstream server in time.` | The client did not answer all input requests of a round in 1 h. |
 | `invalid_client_answer` | -32603 | `The client sent an answer that is not valid for the input request of the upstream server.` | An answer without the shape of the schema, form content that is not valid against the `requestedSchema`, or a line that is not valid. |
+| `sign_in_failed` | -32603 | `The sign-in at the authorization server of the upstream server failed. See the Output channel of the server.` | A different failure of the sign-in (M4). `data.detail` gives the cause, for example the step and the HTTP status of a failed token request. |
+| `sign_in_timeout` | -32603 | `The sign-in did not complete in {seconds} s. The URL of the sign-in is in the Output channel of the server. To get more time, set --sign-in-timeout. During initialize, also set --discover-timeout. When the authorization server shows no sign-in page, it possibly does not know the stored client. Then run "{name} logout <url>" with the URL of this server, and restart the server.` | No redirect came in the time limit of the sign-in (M4). The time limit of `server/discover` can also stop a sign-in. |
+| `sign_in_denied` | -32603 | `The authorization server refused the access. Restart the server to sign in again.` | The redirect has `error=access_denied` (M4). |
+| `sign_in_error` | -32603 | `The authorization server sent an error for the sign-in. See the Output channel of the server.` | The redirect has a different error (M4). `data.detail` has its error code. |
+| `sign_in_invalid_url` | -32603 | `The authorization server sent an authorization URL that is not valid. The bridge did not open it. See the Output channel of the server.` | The authorization URL failed a check of the bridge, or it has no `state` or a different redirect URI (M4). |
+| `browser_launch_failed` | -32603 | `The bridge cannot open a browser for the sign-in. See the Output channel of the server.` | The browser did not open, and the sign-in has the setting `opener_failure_fatal` (M4). Without that setting, the sign-in waits, and the user opens the URL of the sign-in line. |
+| `redirect_port_unavailable` | -32603 | `The bridge cannot listen on the redirect port {port}. Stop the program that uses the port, or set a different port with --redirect-port. Each server with a sign-in needs its own port.` | Another program uses the redirect port, or the bridge cannot listen on it (M4). |
+| `registration_unavailable` | -32603 | `The authorization server has no client registration that the bridge can use. Register a client with the redirect URI {redirect_uri} at the authorization server. Then give its client ID with --client-id and its issuer with --client-issuer.` | The authorization server supports no client ID metadata document and no dynamic client registration (M4). |
+| `registration_failed` | -32603 | `The authorization server refused the registration of the client. Register a client with the redirect URI {redirect_uri} at the authorization server. Then give its client ID with --client-id and its issuer with --client-issuer.` | The dynamic client registration failed (M4). `data.detail` has the HTTP status and the error code. |
+| `issuer_not_registered` | -32603 | `The client ID of --client-id is not for the authorization server of the upstream server. Give a client ID of this authorization server with --client-id, and its issuer with --client-issuer.` | `--client-issuer` names a different authorization server (M4). |
+| `invalid_client_metadata_url` | -32603 | `The URL of --client-metadata-url is not valid for a client ID metadata document. Use an https URL with a path.` | zig-sdk refused the URL of the client ID metadata document (M4). |
+| `access_refused` | -32603 | `The upstream server refused the access after the sign-in. The account possibly does not have the necessary permissions. See the Output channel of the server.` | The upstream server sent a challenge again after the one step-up attempt of the request (M4). `data.detail` has the HTTP status. |
+| `reauthorization_required` | -32603 | `The upstream server needs a new sign-in, and the client did not open the URL of the sign-in. Restart the server to sign in again.` | A later sign-in did not reach the browser (M4). `data.detail` has `declined`, `no_consent` or `cooldown`. |
+| `sandbox` | -32603 | `The upstream server needs a sign-in, but the bridge runs in the sandbox of VS Code. The sandbox blocks the browser and the redirect port of the sign-in. Disable the sandbox for this server.` | `SANDBOX_RUNTIME=1` is set, and a sign-in is necessary (M4). |
+
+The messages of the sign-in have placeholders. The bridge writes the time limit, the name of the executable, the redirect port and the redirect URI in their place. A message never has the URL of the upstream server, because its path or its query can hold a key. After a failed request to an upstream server at a URL, `data.detail` also has the HTTP status, for example `HTTP status 404`.
 
 An error of the upstream server goes to the client with its code, its message and its `data`. These are the exceptions:
 
@@ -208,7 +243,7 @@ An error of the upstream server goes to the client with its code, its message an
 
 An error of the client for a sampling or roots request also goes to the original request without a change (M2).
 
-The exit code of `mcp-bridge-vscode` is 0 at the end of stdin. It is 1 when the upstream server stops, or for an internal error. It is 2 for arguments that are not valid.
+The exit code of `mcp-bridge-vscode` is 0 at the end of stdin. It is 1 when the upstream command stops, or for an internal error. It is 2 for arguments that are not valid, and for a missing variable of `--header-env`. It is also 2 for a `--ca-file` that the bridge cannot use, and for a token store that does not open.
 
 ### Lines that are not valid
 
@@ -384,6 +419,9 @@ A change of the subscriptions without a gap gives no list change and no update.
 | The error `Closed`, `TransportFailed` or `Timeout`. The client of zig-sdk returns `Timeout` when the acknowledgment does not come in 10 s. | The bridge opens a new stream after a wait. |
 | A result of the upstream server, for example at its stop | The bridge opens a new stream after a wait. |
 | A cancellation, a JSON-RPC error of the upstream server, another error, or the end of the upstream server | The bridge opens no new stream. Only a change of the subscriptions opens a stream again. |
+| Over HTTP (M4): the status 408, 429, or 500 to 599 except 501 | The bridge opens a new stream after a wait. |
+| Over HTTP (M4): the status 401 or 403, with a sign-in | The bridge opens a new stream after the next sign-in of a different request, and never after a timer. |
+| Over HTTP (M4): each other status | The bridge opens no new stream. |
 
 The first wait is 0.5 s (`listen_backoff`). Each later wait is two times longer, up to 30 s (`listen_max_backoff`). Only a stream that lives for 10 s after its acknowledgment resets the wait to 0.5 s.
 
@@ -401,6 +439,8 @@ Thus the response comes before the first update of the new stream. No event of t
 
 On a stdio upstream, the stream uses `inline_notifications` of zig-sdk. The reader task of the upstream client then gives each event to the bridge before it reads the next frame. Thus a list change that the upstream server writes before the result of a call reaches the client before that result. A process test examines this order in 1000 calls.
 
+On an upstream server at a URL (M4), the listen stream and a call are different HTTP requests. Thus a list change can reach the client after the result of the call. In the embedded bridge (M5), the server publishes each event on the task that changes the server. Thus a list change of a call reaches the client before the result of that call.
+
 At the end of the input, the listener cancels each stream and waits for the tasks of the streams. The front end waits for the listener and the requests for at most `shutdown_grace`. Then it closes the upstream client.
 
 ## Logging (M3)
@@ -409,7 +449,7 @@ At the end of the input, the listener cancels each stream and waits for the task
 - A change of the level applies from the next round of a request.
 - Without `logging/setLevel`, the requests have no level, and the upstream server sends no log messages.
 - On a stdio upstream, a log message has no progress token and no subscription id. It comes through the `on_notification` callback of the stdio client of zig-sdk. That callback gives only valid `notifications/message` to the bridge, and it drops each other notification.
-- On the memory link of the tests, each request gives its log messages to its `on_log` callback.
+- On the memory link, each request gives its log messages to its `on_log` callback. The embedded bridge of M5 and the tests use the memory link.
 - The bridge sends each log message as `notifications/message` with `level`, `logger` and `data`, without the `_meta` of the upstream server.
 - The bridge drops a message below the level of the client, because a request can start before a change of the level.
 - The `initialize` result declares `logging` only when the upstream server declares it.
@@ -425,12 +465,52 @@ VS Code puts keys into the `_meta` of a request. The progress token stays with t
 
 A key that passes these rules goes to the upstream server with its value, without a change. The bridge drops each other key. Thus one key that is not valid does not make the request fail. In the other direction, results lose the server information in `_meta`, events lose the subscription id, and log messages lose their `_meta`.
 
-## Planned rules (M4 and M5)
+## The embedded bridge (M5)
 
-- M4 (planned): for an HTTPS upstream, `translate.zig` removes the `file:`, `http:` and `https:` icons of the server information and of the list results. A `file:` icon of a remote server must not get the trust of a local process.
-- M5 (planned): a zig-sdk server serves the two revisions on one stdio connection, and the first line of the client selects the revision. The server answers a first `server/discover` itself, and the option `.discover = .refuse` answers it with -32601.
+`bridge.embed.serveStdioAuto` serves one stdio connection in the process of a zig-sdk server. `vscode.serveStdio` calls it with `vscode.profile`, and a server calls `vscode.serveStdio` in place of `mcp.transport.stdio.serve`. The first request of the client selects the path of the connection. The path then serves the connection until the end of the input.
 
-The [Roadmap](Roadmap) gives the other parts of these milestones.
+### The first line
+
+- The function reads each first line with the line framer of zig-sdk and the line limit of the server (`limits.stdio.max_line_bytes`).
+- The framer skips a blank line. The function drops a line that is too long without a response, and it reads the next line.
+- It parses the line with `Message.parseMaxDepth` and the depth limit of the server (`limits.json_max_depth`).
+- The path reads each byte after the first request from the same reader. Thus two messages in one chunk reach the path.
+
+| First message | Path |
+| --- | --- |
+| A request with the method `initialize` | The legacy path. The word `initialize` in a value does not select it. |
+| A request with the method `server/discover` | No path. The [discover rule](#the-discover-rule) applies, and the next line selects the path. |
+| Each other request, a notification or a response | The modern path. |
+| A line that is not valid JSON, a line deeper than the limit, or JSON that is not a JSON-RPC message | The modern path. The stdio transport of zig-sdk answers the line with an error. |
+| A line that is not valid UTF-8 | The modern path. The function answers the line with the parse error of zig-sdk (-32700). |
+| The end of the input before a request | No path. The function writes nothing and returns. |
+
+### The discover rule
+
+A `server/discover` request before the first other request selects no path. The reader answers it at once with one of these options:
+
+- `Discover.answer`, the default: the server answers it, as the stdio transport of zig-sdk does. A client of revision 2026-07-28 then sends its next request and takes the modern path.
+- `Discover.refuse`: the bridge answers -32601 with the cause `method_not_found`. A client of the two revisions, such as the Copilot harness, then sends `initialize` and takes the legacy path.
+
+With `Discover.refuse`, a client of revision 2026-07-28 that needs a `server/discover` result cannot use the server. A client that sends its next request without that result still takes the modern path. The `vscode` bridge gives the option as `vscode.StdioOptions.discover`.
+
+### The two paths
+
+| Path | Client | Rules |
+| --- | --- | --- |
+| Legacy | A client of revision 2025-11-25, for example the Local harness of VS Code | A `Frontend` with the profile of the product gets the first line and the next lines. Its upstream server is the same server through `mcp.transport.memory.ClientLink`. The rules of this page apply. The time limits of the requests do not apply over the memory link. The wait for the answers of the client keeps its limit of 1 h. The fallback server name is the name of the server. |
+| Modern | A client of revision 2026-07-28 | The stdio transport of zig-sdk (`mcp.transport.stdio.Server`) gets the first line and the next lines. A request above the limit of requests in flight gets -32603 at once. Thus the reader always reads the cancellations and the end of the input. |
+
+The two paths take their limits from `server.options.limits`: the line length, the depth, the requests in flight and `shutdown_grace`. On the legacy path, a line that is too long gets -32600. On the first line and on the modern path, the function drops such a line without a response. On the legacy path, a handler of the server sees `ctx.kind == .memory`, and on the modern path it sees `.stdio`.
+
+### The end of the input
+
+- The legacy path stops as `Frontend.shutdown` does.
+- The modern path ends the listen streams of the server (`Server.shutdownSubscriptions`). It waits for the other requests for at most `shutdown_grace`, and a request that ends in that time still writes its response.
+- Then the modern path fires the cancel tokens of the requests that are left, and it cancels their tasks. A canceled request gets no response.
+- At the return, the server has no listen stream. The function arms no watchdog.
+
+The [Roadmap](Roadmap) gives the milestone of each part.
 
 ## References
 
