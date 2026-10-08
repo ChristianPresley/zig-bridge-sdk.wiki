@@ -1,10 +1,10 @@
 # Translation Rules
 
-<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.4.0@8334b15 bridge-sdk=0.0.0@64bb1e2 vscode=1.140.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.4.0@8334b15 bridge-sdk=0.1.0@a8f4791 vscode=1.140.0 -->
 
 This page gives the rules of the core module `bridge` between a client of revision 2025-11-25<sup>[1](#ref-1)</sup> and an upstream server of revision 2026-07-28<sup>[2](#ref-2)</sup>. The rules are in `src/bridge/translate.zig`, `src/bridge/Frontend.zig`, `src/bridge/input.zig`, `src/bridge/notify.zig` and `src/bridge/embed.zig`<sup>[3](#ref-3)</sup>. The `vscode` bridge for Visual Studio Code (VS Code) applies them with the settings of `vscode.profile`. Each section names the milestone that added its rules. The [VS Code](VS-Code) page tells why VS Code needs them.
 
-**Applies to:** zig-bridge-sdk on `main` at commit `64bb1e2`, with the milestones M0 to M5. The `vscode` bridge, and zig-sdk 0.4.0 at commit `8334b15`.
+**Applies to:** zig-bridge-sdk 0.1.0 on `main` at commit `a8f4791` (the tag `v0.1.0`), with the milestones M0 to M6. The `vscode` bridge, and zig-sdk 0.4.0 at commit `8334b15`.
 
 ## The profile
 
@@ -223,6 +223,7 @@ Each error of the bridge has a JSON-RPC code<sup>[11](#ref-11)</sup>, a fixed me
 | `sign_in_denied` | -32603 | `The authorization server refused the access. Restart the server to sign in again.` | The redirect has `error=access_denied` (M4). |
 | `sign_in_error` | -32603 | `The authorization server sent an error for the sign-in. See the Output channel of the server.` | The redirect has a different error (M4). `data.detail` has its error code. |
 | `sign_in_invalid_url` | -32603 | `The authorization server sent an authorization URL that is not valid. The bridge did not open it. See the Output channel of the server.` | The authorization URL failed a check of the bridge, or it has no `state` or a different redirect URI (M4). |
+| `sign_in_start_reused` | -32603 | `The start URL of the sign-in received a second request, thus the bridge stopped the sign-in. Another program on the host of the bridge possibly opened the URL. Restart the server to sign in again. When this occurs again on a host that other users share, use --no-browser.` | The one-time start URL of the browser got a second `GET` before the redirect (M6). Another program possibly sent one of the two requests. The error has no `data.detail`. |
 | `browser_launch_failed` | -32603 | `The bridge cannot open a browser for the sign-in. See the Output channel of the server.` | The browser did not open, and the sign-in has the setting `opener_failure_fatal` (M4). Without that setting, the sign-in waits, and the user opens the URL of the sign-in line. |
 | `redirect_port_unavailable` | -32603 | `The bridge cannot listen on the redirect port {port}. Stop the program that uses the port, or set a different port with --redirect-port. Each server with a sign-in needs its own port.` | Another program uses the redirect port, or the bridge cannot listen on it (M4). |
 | `registration_unavailable` | -32603 | `The authorization server has no client registration that the bridge can use. Register a client with the redirect URI {redirect_uri} at the authorization server. Then give its client ID with --client-id and its issuer with --client-issuer.` | The authorization server supports no client ID metadata document and no dynamic client registration (M4). |

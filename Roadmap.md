@@ -1,10 +1,10 @@
 # Roadmap
 
-<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.4.0@8334b15 bridge-sdk=0.0.0@64bb1e2 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.4.0@8334b15 bridge-sdk=0.1.0@a8f4791 -->
 
-This page is the plan of record of zig-bridge-sdk. It lists the milestones M0 to M5 and their state, the changes that the bridges need in zig-sdk, the open items and the deferred items. The page follows the approved plan of the project. The plan gives no dates. Each milestone has one pull request, and each pull request starts from the pull request of the milestone before it. Milestones M0 to M5 are on `main`, and the next step is the release 0.1.0.
+This page is the plan of record of zig-bridge-sdk. It lists the milestones M0 to M6 and their state, the changes that the bridges need in zig-sdk, the open items and the deferred items. The page follows the approved plan of the project. The plan gives no dates. Each milestone has one pull request, and each pull request starts from the pull request of the milestone before it. Milestones M0 to M6 are on `main`, and the release 0.1.0 has them.
 
-**Applies to:** zig-bridge-sdk at milestone M5 (`main` at `64bb1e2`), before its first release. zig-sdk 0.4.0 at commit `8334b15`, the commit of the tag `v0.4.0`.
+**Applies to:** zig-bridge-sdk 0.1.0 at milestone M6 (`main` at `a8f4791`, the commit of the tag `v0.1.0`). zig-sdk 0.4.0 at commit `8334b15`, the commit of the tag `v0.4.0`.
 
 ## Milestones
 
@@ -18,6 +18,7 @@ The first bridge is the `vscode` bridge for Visual Studio Code (VS Code). The mi
 | M3 Notifications and subscriptions | The `subscriptions/listen` stream, with a new stream after a loss<sup>[2](#ref-2)</sup>. `resources/subscribe` and `resources/unsubscribe`. `logging/setLevel` and the log messages of the upstream server. The pass-through of the `_meta` keys `traceparent`, `tracestate` and `vscode.*`. The order of events relative to responses on stdio. The pin of zig-sdk moved to commit `cda66dc` of the 0.4.0 stack. | Done. Pull request [#5](https://github.com/ChristianPresley/zig-bridge-sdk/pull/5), `main` at `af8a15d`. |
 | M4 HTTP upstream | An upstream server at an HTTPS URL over Streamable HTTP<sup>[3](#ref-3)</sup>, with OAuth sign-in<sup>[4](#ref-4)</sup>. The URL form `mcp-bridge-vscode [options] <url>`, the headers from the environment, the client registration, the browser opener and the loopback receiver. The token stores and the subcommand `logout`. Only the `data:` icons of a remote server reach VS Code. The client ID metadata document `site/vscode/client.json` on GitHub Pages. See [Milestone M4 in detail](#milestone-m4-in-detail). | Done. Pull request [#6](https://github.com/ChristianPresley/zig-bridge-sdk/pull/6), `main` at `f3c174d`. |
 | M5 Embedded bridge | `bridge.embed.serveStdioAuto` and `vscode.serveStdio`. With them, a zig-sdk server serves both revisions on one stdio connection. The first request of the client selects the path. An `initialize` selects the bridge, and the bridge reaches the server through a `ClientLink`. A first `server/discover` selects no path. The option `.discover = .refuse` is off by default. Embedders take `mcp` from the bridge package. The full consumer job in CI. The pin of zig-sdk moved to the tag `v0.4.0`. See [Milestone M5 in detail](#milestone-m5-in-detail). | Done. Pull request [#7](https://github.com/ChristianPresley/zig-bridge-sdk/pull/7), `main` at `64bb1e2`. |
+| M6 Start URL of the sign-in | The browser opener gets the one-time start URL `http://127.0.0.1:<port>/start/<token>` of the loopback receiver, and not the authorization URL. Thus the process list of a shared POSIX host does not show the `state` and the `code_challenge` of the sign-in. The token has 256 random bits. The first `GET` gets 303 to the authorization URL, and a second `GET` stops the sign-in with the cause `sign_in_start_reused`. The sign-in line on standard error keeps the authorization URL. See [Milestone M6 in detail](#milestone-m6-in-detail). | Done. Pull request [#10](https://github.com/ChristianPresley/zig-bridge-sdk/pull/10), `main` at `a8f4791`. |
 
 ## Milestone M4 in detail
 
@@ -55,6 +56,24 @@ This table gives the parts of milestone M5 as the code on `main` has them. The [
 | Executables | The server of the tests `bridge-embedded-server` (`zig build embedded-server`) calls `vscode.serveStdio`. The example in `examples/consumer/` is a zig-sdk server that calls it. |
 | Tests | The unit tests of `bridge.embed`, the transcript tests in `bridges/vscode/test/embed_test.zig`, five process tests and a fuzz target of the first line. The CI jobs `interop` and `consumer` also start a server with the bridge in its process. |
 
+## Milestone M6 in detail
+
+This table gives the parts of milestone M6 as the code on `main` has them. The [Threat Model](Threat-Model#sign-in-threats) page gives the security requirements and their tests. The [VS Code](VS-Code#sign-in-and-accounts) page gives the steps of the sign-in.
+
+| Part | Content |
+| --- | --- |
+| Start token | When `SignIn` opens a browser, `newStartToken` makes a token from 32 bytes (256 bits) of the secure random source of `Io`. The token is base64url without padding, with 43 characters. `writeStartUrl` makes the start URL `http://127.0.0.1:<port>/start/<token>`. Each sign-in has a new token. |
+| Destination of the URL | `Opener.delivery` gives the destination (`Delivery`). Before `notifications/initialized`, the browser gets only the start URL (`Delivery.browser`), also through `ShellExecuteW` on Windows. After it, VS Code gets the authorization URL in a URL elicitation (`Delivery.user`), because the user must see the full URL before the consent. With `--no-browser`, the bridge opens nothing before `notifications/initialized` (`Delivery.none`). For `Delivery.user` and `Delivery.none`, the receiver serves no start path. |
+| Sign-in line | The line `mcp-bridge-vscode: sign in at <url>` on standard error keeps the authorization URL. Thus the user can open it when the browser does not open. |
+| Start path | `Receiver` serves `/start/<token>` on the redirect port. The first `GET` gets `303 See Other` with the checked authorization URL as `Location`. The response also has `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, no body and `Connection: close`. Another method gets 400. |
+| Second request | A second `GET` before the redirect gets 410 and a page that tells the user to start the sign-in again. It stops the sign-in with `Reason.start_reused` and the cause `sign_in_start_reused`, because another program possibly sent one of the two requests. The receiver sends the whole page before the stop. A redirect after the stop gets 400, thus the bridge gets no code. |
+| Late request | After the bridge took a redirect with a code, a second `GET` cannot stop the sign-in. It gets 410, and the bridge writes a warning. The page tells the user that another program possibly signed in with a different account. |
+| Wrong token | A start path with a different token gets 404, and the wait continues. Thus a guess cannot stop the sign-in. The compare of the token (`std.crypto.timing_safe.eql`) takes the same time for each token of the correct length. |
+| Limits | The start path does not work after the time limit of the sign-in. After a redirect that came without the start URL, the start path gets 404, because the sign-in needs no second authorization request. Without random data for the token, the bridge does not open the browser, and the user opens the URL of the sign-in line. |
+| Residual risk | Another local user can read the start URL and send the first `GET`. That user can then complete a sign-in with a different account before the browser of the user sends its `GET`. The bridge then gets the code of that account and shows no error. On a host that other users share, use `--no-browser`. |
+| Documents | `SECURITY.md` and `bridges/vscode/README.md` give the start URL, its residual risk and the limits of `--no-browser`. The README also has the new lines of the Output channel and the new error message. |
+| Tests | The unit tests of `bridge.oauth` for the token, the start path, a guess and the time limit. Other unit tests send a second `GET` during the wait and after the redirect. The transcript tests in `bridges/vscode/test/https_test.zig` and `bridges/vscode/test/oauth_test.zig`. A POSIX process test in `test/process_test.zig`, in which a `BROWSER` script starts `bridge-fixture-server --browse`. |
+
 ## Changes in zig-sdk 0.4.0
 
 Milestones M3, M4 and M5 need zig-sdk 0.4.0 with these changes. The changes came in three stacked pull requests on zig-sdk. Pull request #23 has the changes A, B, E and I, #24 has C, G and H, and #25 has J and K. The plan has no change D. Pull request #26 has the first release commit of zig-sdk 0.4.0. Pull requests #27 to #30 added fixes of gRPC and HTTP/2, and `mcp.util.loopback`.
@@ -80,16 +99,16 @@ Pull request #23 also moved the notification callback of the stdio client into i
 | Item | State |
 | --- | --- |
 | An optional VS Code extension that bundles `mcp-bridge-vscode`, with `lm.registerMcpServerDefinitionProvider`<sup>[6](#ref-6)</sup> and a `.vsix` package for each platform | Decision needed by the user, not planned. The extension cannot wrap the servers that the user configures. It adds TypeScript tooling to a project that uses only Zig. Its delivery to the agent host of VS Code has no test. |
-| A one-time start URL for the browser opener on a shared host | Decision needed by the user. On a POSIX host, other users can read the command line of the browser opener. Its argument is the authorization URL with the `state` of the sign-in. With a one-time start URL of the loopback receiver as the argument, the process list would not show the `state`. Until a decision, `--no-browser` is the mitigation on a shared host. |
+| A one-time start URL for the browser opener on a shared host | Done in M6, pull request [#10](https://github.com/ChristianPresley/zig-bridge-sdk/pull/10). The browser opener gets only the one-time start URL of the loopback receiver. Thus the process list does not show the `state` of the sign-in. A risk stays: another local user can read the start URL and send the first `GET`. On a shared host, `--no-browser` stays the recommendation. See [Milestone M6 in detail](#milestone-m6-in-detail). |
 | The default of `.discover` in `vscode.serveStdio` | Examine the default again when the copilot-cli issues 4834<sup>[7](#ref-7)</sup> and 4888<sup>[8](#ref-8)</sup> close, or when VS Code speaks revision 2026-07-28<sup>[9](#ref-9)</sup>. With the default `.answer`, the Copilot harness takes the modern path, and a tool that asks for input cannot complete there. |
-| The Dependabot pull requests for `actions/setup-node` | Open. Pull request [#4](https://github.com/ChristianPresley/zig-bridge-sdk/pull/4) bumps `actions/setup-node` from 6 to 7 in the CI job `interop`. zig-sdk has the same bump in its pull request [#22](https://github.com/ChristianPresley/zig-sdk/pull/22). The commit of Dependabot does not pass `commit-policy`, because the maintainer is not its author and it has an attribution trailer. |
+| The Dependabot pull requests for `actions/setup-node` | Done. Pull request [#8](https://github.com/ChristianPresley/zig-bridge-sdk/pull/8) has the bump from 6 to 7 as a commit of the maintainer, and the Dependabot pull request #4 is closed. zig-sdk has the same bump in its pull request [#32](https://github.com/ChristianPresley/zig-sdk/pull/32), and its Dependabot pull request #22 is closed. |
 | GitHub Pages for the client ID metadata document `site/vscode/client.json` | Done. GitHub Pages publishes `site/` with the workflow `pages.yml`, and the document is at `https://christianpresley.github.io/zig-bridge-sdk/vscode/client.json`. `CODEOWNERS` names the owner of each file of the repository, also of the files in `site/`. |
 | Rulesets for `main` and for the tags `v*` | Done. The ruleset `main-protection` requires signed commits, a linear history and the checks `fmt-lint`, `commit-policy`, `consumer` and `test` in Debug on the three systems. It also blocks the deletion of `main`. The ruleset `release-tags` requires signatures for the tags `v*`, and it blocks their deletion and their update. |
-| Release 0.1.0, source only | Planned after M5. The pin of zig-sdk is already the commit of the tag `v0.4.0`. |
+| Release 0.1.0, source only | Released: [v0.1.0](https://github.com/ChristianPresley/zig-bridge-sdk/releases/tag/v0.1.0). The signed tag `v0.1.0` is on the commit `a8f4791` of `main`, and the release has the milestones M0 to M6. The pin of zig-sdk is the commit `8334b15` of the tag `v0.4.0`. The release has no executables. |
 
 ## Deferred
 
-The project records these items. The milestones M0 to M5 do not contain them.
+The project records these items. The milestones M0 to M6 do not contain them.
 
 | Item | Use cases | Constraints |
 | --- | --- | --- |

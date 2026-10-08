@@ -1,10 +1,10 @@
 # Architecture
 
-<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.4.0@8334b15 bridge-sdk=0.0.0@64bb1e2 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.4.0@8334b15 bridge-sdk=0.1.0@a8f4791 -->
 
-This page describes the modules of zig-bridge-sdk and the path of a request from the client to the upstream server and back. A bridge is a stdio server of MCP revision 2025-11-25<sup>[1](#ref-1)</sup> for its client and a client of revision 2026-07-28<sup>[2](#ref-2)</sup> for the upstream server. The core module `bridge` has the parts that all bridges share. The module `vscode` and the executable `mcp-bridge-vscode` add the settings and the command line for Visual Studio Code (VS Code). Milestones M0 to M5 are on `main`: the stdio upstream, the input requests, the notifications, the HTTPS upstream with OAuth and the embedded bridge.
+This page describes the modules of zig-bridge-sdk and the path of a request from the client to the upstream server and back. A bridge is a stdio server of MCP revision 2025-11-25<sup>[1](#ref-1)</sup> for its client and a client of revision 2026-07-28<sup>[2](#ref-2)</sup> for the upstream server. The core module `bridge` has the parts that all bridges share. The module `vscode` and the executable `mcp-bridge-vscode` add the settings and the command line for Visual Studio Code (VS Code). Milestones M0 to M6 are on `main`, and the release 0.1.0 has them. They add the stdio upstream, the input requests, the notifications, the HTTPS upstream with OAuth, the embedded bridge and the start URL of the sign-in.
 
-**Applies to:** zig-bridge-sdk 0.0.0 on `main` at commit `64bb1e2`, with the milestones M0 to M5 and before the first release. zig-sdk 0.4.0 at commit `8334b15`, the commit of the tag `v0.4.0`. Zig 0.16.0<sup>[3](#ref-3)</sup>.
+**Applies to:** zig-bridge-sdk 0.1.0 on `main` at commit `a8f4791`, the commit of the tag `v0.1.0`, with the milestones M0 to M6. zig-sdk 0.4.0 at commit `8334b15`, the commit of the tag `v0.4.0`. Zig 0.16.0<sup>[3](#ref-3)</sup>.
 
 ## Modules
 
@@ -19,7 +19,7 @@ The package `bridge_sdk` has one core module and one module for each product. Th
 | `bridge.notify` | `src/bridge/notify.zig` | The listen stream of the upstream server (M3): the owner task, the subscribed URIs, the new streams after a loss and the synthetic events. From M4, it also has the rules for the HTTP status of a lost stream. |
 | `bridge.Frontend` | `src/bridge/Frontend.zig` | The legacy stdio server for one client connection. It has the lifecycle, the reader, the slots, the `b-` pending table, the watcher of the upstream server and the output lock. From M4, it gives the sign-in the consent of the client. |
 | `bridge.Upstream` | `src/bridge/Upstream.zig` | The `mcp.Client` of zig-sdk and its transport. The transport is a child process on stdio, Streamable HTTP to a URL (M4), the memory link, or a transport of the caller. A tracer writes one debug line for each exchange. `isRemote` selects the icon rule, and `loadCaBundle` adds the CA certificates of a PEM file. |
-| `bridge.oauth` | `src/bridge/oauth.zig` | The sign-in at an HTTP upstream server (M4): the check of the authorization URL, the browser opener, the loopback receiver, `SignIn`, `Gate` and `Authorizer`. It also has the token stores, the index of the stored sign-ins, `logout` and the OAuth identity. |
+| `bridge.oauth` | `src/bridge/oauth.zig` | The sign-in at an HTTP upstream server (M4): the check of the authorization URL, the browser opener, the loopback receiver, `SignIn`, `Gate` and `Authorizer`. It also has the token stores, the index of the stored sign-ins, `logout` and the OAuth identity. From M6, it makes the one-time start URL of the browser. |
 | `bridge.embed` | `src/bridge/embed.zig` | `serveStdioAuto` (M5): one stdio connection in the process of a zig-sdk server. The first request of the client selects the legacy path or the modern path. |
 | `bridge.log` | `src/bridge/log.zig` | The log function of the executables. Each stderr line has a fixed tag, the scope and the level. The level can change at run time. |
 | `vscode` | `bridges/vscode/vscode.zig` | `vscode.profile`, `vscode.identity`, `vscode.client_metadata_url`, `vscode.serve`, `vscode.serveStdio`, `vscode.upstreamConfig` and `vscode.frontendOptions`. The module also exports `mcp` and `bridge`. |
@@ -213,9 +213,14 @@ upstream server ──401 or 403──▶ HttpClient ──▶ Authorizer.provid
                      SignIn: validateAuthorizationUrl, then Receiver.start on 127.0.0.1:<port>
                                                                             │ sign-in line on stderr
                                                                             ▼
-                     Gate: before notifications/initialized ──▶ Opener: ShellExecuteW, $BROWSER,
+                     Gate: before notifications/initialized ──▶ Opener: the start URL to
+                                                                          ShellExecuteW, $BROWSER,
                                                                           open or xdg-open
                            after notifications/initialized ──▶ Consent: a URL elicitation to VS Code
+                                                                          with the authorization URL
+                                                                            │
+                                                                            ▼
+                     Receiver: GET /start/<token> from the browser ──▶ 303 to the authorization URL
                                                                             │
                                                                             ▼
                      Receiver.wait: GET /callback with the expected state ──▶ OAuthClient: code,
@@ -225,9 +230,9 @@ upstream server ──401 or 403──▶ HttpClient ──▶ Authorizer.provid
 | Part | Rule |
 | --- | --- |
 | `validateAuthorizationUrl` | The authorization URL uses `https`, has a host, and has no user information and no fragment. It has only the bytes `0x21` to `0x7E` without ``"<>\^`{|}``, and at most 8 KiB. |
-| `Opener` | On Windows, the opener calls `ShellExecuteW`. On other systems, it starts `$BROWSER`, `open` or `xdg-open` with the URL as the only argument, without a shell. The stdin and the stdout of that program are on the null device. Its program gets no secret variable of the environment. |
-| `Receiver` | It listens on `127.0.0.1` at the redirect port, before the browser opens. Only a `GET` of the callback path with the expected `state` ends the wait. Each connection has a limit of 16 KiB and 10 s for its request head. The accept loop uses `mcp.util.wake.cancelAcceptLoop`. |
-| `SignIn` | The `authorize` callback of `OAuthClient`. It checks the URL, starts the receiver, writes the sign-in line once, opens the URL and waits until the time limit, a cancel or `abort`. It records the cause of each failure. |
+| `Opener` | On Windows, the opener calls `ShellExecuteW`. On other systems, it starts `$BROWSER`, `open` or `xdg-open` with the URL as the only argument, without a shell. From M6, a browser gets only the one-time start URL of the receiver (`Delivery.browser`), and never the authorization URL. The stdin and the stdout of that program are on the null device. Its program gets no secret variable of the environment. |
+| `Receiver` | It listens on `127.0.0.1` at the redirect port, before the browser opens. A `GET` of the callback path with the expected `state` ends the wait. From M6, the first `GET` of the start path `/start/<token>` gets 303 to the authorization URL, and a second `GET` ends the wait with `error.StartReused`. Each connection has a limit of 16 KiB and 10 s for its request head. The accept loop uses `mcp.util.wake.cancelAcceptLoop`. |
+| `SignIn` | The `authorize` callback of `OAuthClient`. It checks the URL, starts the receiver, writes the sign-in line once, calls the opener and waits until the time limit, a cancel or `abort`. From M6, it makes a new start token for a browser, and the sign-in line keeps the authorization URL. It records the cause of each failure. |
 | `Gate` | Before `notifications/initialized`, it opens the browser. After it, it asks the client through `Consent`, and the bridge never opens the browser. A declined sign-in starts a cooldown of 60 s for all scopes. |
 | `Authorizer` | It holds the `OAuthClient` of zig-sdk, the `SignIn`, the `Gate` and the indexed token storage. Its provider records the cause of each challenge that it did not answer. The front end reads it with `problemSince` and makes the error of the request. |
 | `TokenStore` | `auto` tries the keychain of the host, then encrypted files with a key from outside the token directory, then memory. |
@@ -316,6 +321,7 @@ Each error of the bridge has a code, a fixed message and `data.cause` with the n
 | `timeout` | -32603 | The upstream server did not answer in the time limit of the method. |
 | `invalid_input_request`, `too_many_input_requests`, `input_timeout` and `invalid_client_answer` | -32603 | A failure of the input requests of a round (M2). For a failed check, `data.detail` names the key of the input request. |
 | `sign_in_failed`, `sign_in_timeout`, `sign_in_denied`, `sign_in_error`, `sign_in_invalid_url`, `browser_launch_failed` and `redirect_port_unavailable` | -32603 | A sign-in failed (M4). The messages of `sign_in_timeout` and `redirect_port_unavailable` name the option to use. |
+| `sign_in_start_reused` | -32603 | A second `GET` of the start URL stopped the sign-in (M6). The message names the host of the bridge and `--no-browser`. |
 | `registration_unavailable`, `registration_failed`, `issuer_not_registered` and `invalid_client_metadata_url` | -32603 | The bridge has no client registration that the authorization server accepts (M4). Each message names the option to use. The messages of `registration_unavailable` and `registration_failed` also name the redirect URI. |
 | `access_refused`, `reauthorization_required` and `sandbox` | -32603 | The upstream server refused the access after the sign-in, or a later sign-in did not reach the browser. The cause `sandbox` tells that the bridge runs in the sandbox of VS Code (M4). |
 | `closed`, `transport_failed`, `invalid_response`, `too_many_rounds`, `out_of_memory`, `undeclared_input_request`, `hook_failed`, `not_connected` and `task_cancelled` | -32603 | The other members of `mcp.Client.RequestError`. |

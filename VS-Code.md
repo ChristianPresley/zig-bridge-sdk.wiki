@@ -1,10 +1,10 @@
 # MCP bridge for Visual Studio Code
 
-<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.4.0@8334b15 bridge-sdk=0.0.0@64bb1e2 vscode=1.140.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.4.0@8334b15 bridge-sdk=0.1.0@a8f4791 vscode=1.140.0 -->
 
 This page describes the contract between Visual Studio Code (VS Code) and the `vscode` bridge. VS Code 1.140 has two MCP clients, and both can speak revision 2025-11-25<sup>[1](#ref-1)</sup>. The executable `mcp-bridge-vscode` is a stdio server for these clients, and it speaks revision 2026-07-28<sup>[2](#ref-2)</sup> to the upstream server. For each requirement of VS Code, the page tells what the bridge does and which milestone added it. It also gives the configuration, the sign-in, the embedded bridge and the steps to find the cause of a problem. The [Translation Rules](Translation-Rules) page gives the rule for each message.
 
-**Applies to:** zig-bridge-sdk on `main` at commit `64bb1e2`, with the milestones M0 to M5. The `vscode` bridge, VS Code 1.140.0, and zig-sdk 0.4.0 at commit `8334b15`.
+**Applies to:** zig-bridge-sdk 0.1.0 on `main` at commit `a8f4791` (the tag `v0.1.0`), with the milestones M0 to M6. The `vscode` bridge, VS Code 1.140.0, and zig-sdk 0.4.0 at commit `8334b15`.
 
 ## The two MCP clients of VS Code
 
@@ -257,7 +257,7 @@ These options apply only to the URL form (M4):
 | `--account <label>` | The account of the stored sign-in: 1 to 64 letters, digits, `-`, `.`, `_`, `@` or `+`. | `default` |
 | `--token-store <store>` | Where the bridge keeps the tokens: `auto`, `keychain`, `file` or `memory`. | `auto` |
 | `--token-key-file <path>` | The file with the key of the file store. Only your account can read it. | |
-| `--no-browser` | Do not open a browser. Write the URL of the sign-in to stderr. After `notifications/initialized`, VS Code still gets the URL in a URL elicitation. | |
+| `--no-browser` | Do not open a browser. Write the URL of the sign-in to stderr. After `notifications/initialized`, VS Code still gets the URL in a URL elicitation. We recommend it on a host that other users share (see [Environment limits](#environment-limits)). | |
 | `--sign-in-timeout <s>` | The time in seconds for the sign-in in the browser. | 300 |
 
 A static `Authorization` header (from `--header-env` or `--header`) and the sign-in options exclude each other. The bridge refuses the headers that zig-sdk or the HTTP connection sets, for example `Host`, `Content-Type` and `Accept`. It also refuses each name that starts with `mcp-`, and `Proxy-Authorization`. The executable has no option that permits `http` to other hosts, and no option that disables a check of the sign-in. An option of the URL form with `--` and a command is an error.
@@ -278,12 +278,14 @@ The exit code of `logout` is 0 when the deletion succeeded, also when there was 
 
 An upstream server at a URL can ask for a sign-in with the status 401 or 403. The bridge then signs in at the authorization server of the upstream server with OAuth<sup>[19](#ref-19)</sup> and PKCE. These steps occur:
 
-1. The bridge listens for the redirect on `http://127.0.0.1:<port>/callback`, before the browser opens.
-2. It writes `mcp-bridge-vscode: sign in at <url>` to stderr. The Output channel shows the line.
-3. Before `notifications/initialized`, the bridge opens the URL in the browser. With `--no-browser`, it only writes the line.
-4. After `notifications/initialized`, VS Code gets a URL elicitation with the URL. VS Code shows the full URL and asks you.
+1. The bridge listens for the redirect on `http://127.0.0.1:<port>/callback`, before the browser opens. For the browser, the same port also serves a one-time start URL `http://127.0.0.1:<port>/start/<token>` (M6).
+2. It writes `mcp-bridge-vscode: sign in at <url>` to stderr. The `<url>` is the authorization URL. The Output channel shows the line.
+3. Before `notifications/initialized`, the bridge opens the start URL in the browser. The start URL sends the browser to the authorization URL. With `--no-browser`, the bridge only writes the line.
+4. After `notifications/initialized`, VS Code gets a URL elicitation with the authorization URL. VS Code shows the full URL and asks you.
 5. When you accept, VS Code opens the URL. The bridge never opens the browser itself then.
 6. You sign in, and the browser goes to the redirect URI. The bridge gets the code and the tokens.
+
+The browser opener gets only the start URL, because other users of a POSIX host can read the arguments of a process. The start URL works one time, and only during the sign-in. A second request of the start URL stops the sign-in, because another program on the host possibly sent one of the two requests. That request gets a page that tells you to start the sign-in again. The request of VS Code that needs the sign-in gets an error with the cause `sign_in_start_reused`. A start URL with a different token gets 404 and does not stop the sign-in.
 
 A sign-in has a time limit, `--sign-in-timeout` (300 s). When you decline a URL elicitation, the request gets an error. Then for 60 s, the bridge asks no new question, and each sign-in fails at once. When VS Code does not declare URL elicitation, a sign-in after `notifications/initialized` fails, and a restart of the server signs in again.
 
@@ -332,9 +334,10 @@ The keychain service is `zig-bridge-sdk/mcp-bridge-vscode`. On Linux without a d
 - Proxies: the URL form uses the proxy of `HTTPS_PROXY` or `ALL_PROXY` for the MCP requests and for the requests of the sign-in. `NO_PROXY` names the hosts without a proxy, and a loopback host never uses a proxy. Put the user and the password of the proxy into the proxy URL. Set the variables in the `env` of the server entry, or in the environment of VS Code.
 - The sandbox of VS Code: with `sandboxEnabled`, the sandbox blocks the browser and the redirect port of the sign-in. The variable `SANDBOX_RUNTIME=1` tells the bridge. Without a usable stored token, `initialize` then fails at once with an error that names the sandbox. Disable the sandbox for a server at a URL that needs a sign-in.
 - Remote windows: a remote window of VS Code connects to a host over Secure Shell, to WSL or to a dev container. In such a window, a server of the workspace configuration or of the remote user configuration runs on the remote host. A server of the local user configuration runs on the local computer. For a server on the remote host, put the bridge and the upstream server on that host.
-- The sign-in on a remote host: the bridge opens the browser with the `$BROWSER` helper of VS Code. When the browser does not open, open the URL of the sign-in line in the Output channel. The redirect of the browser must reach the redirect port on the remote host. VS Code can forward the port, or you can forward it in the Ports view.
+- The sign-in on a remote host: the bridge opens the start URL with the `$BROWSER` helper of VS Code. When the browser does not open, open the URL of the sign-in line in the Output channel. The start URL and the redirect both go to the redirect port on the remote host. VS Code can forward the port, or you can forward it in the Ports view.
 - Tokens on a remote host: the tokens of a server on a remote host stay on that host. A rebuild of a dev container deletes them, unless the token directory is on a volume.
-- Shared hosts: on a POSIX host, other users can read the command lines of the processes. The browser opener gets the URL of the sign-in as its argument. Another user of the host can then send a redirect with the code of a different account to the bridge. On a host that other users share, use `--no-browser`, and open the URL of the sign-in line yourself.
+- Shared hosts: on a POSIX host, other users can read the command lines of the processes. Thus the browser opener gets only the one-time start URL, and not the URL of the sign-in with its `state` and its `code_challenge` (M6). But another user of the host can read the start URL and send the first request. When that user completes a sign-in with a different account before your browser opens the start URL, the bridge gets the code for that account. The same applies when your browser does not open. On a host that other users share, use `--no-browser`, and open the URL of the sign-in line yourself.
+- The limits of `--no-browser` on a shared host: the option helps only when no program on that host gets the URL as an argument. For example, VS Code on that host starts `xdg-open` with the URL of a link that you click. In a remote window, VS Code opens the link on your computer. After `notifications/initialized`, VS Code gets the URL in a URL elicitation, also with `--no-browser`. On Linux, the administrator can also mount `/proc` with the option `hidepid`. Then users cannot read the command lines of other users.
 - VS Code for the Web cannot start stdio servers, thus the bridge does not operate there.
 
 ## The bridge in a zig-sdk server
@@ -347,7 +350,7 @@ From M5, a server that you write with zig-sdk can put the bridge into its own ex
 
 ### Steps to put the bridge into your server
 
-1. Add the package to the `build.zig.zon` of your server with `zig fetch --save=bridge_sdk`.
+1. Add the package to the `build.zig.zon` of your server with `zig fetch --save-exact=bridge_sdk git+https://github.com/ChristianPresley/zig-bridge-sdk#v0.1.0`.
 2. In `build.zig`, import the modules `vscode` and `mcp` of the package.
 3. Take `mcp` only from this package. A second pin of zig-sdk gives a second `mcp` module.
 4. In your `main`, give your server to `vscode.serveStdio`.
@@ -422,6 +425,7 @@ To change this, give `.{ .discover = .refuse }` to `vscode.serveStdio`. The harn
 | M3 | After a call that changes the tools, the harness lists the tools again before the next turn of the same chat request. An editor of a resource shows the changes of the resource. | The bridge sends the same notifications. The project has no manual check of them with this harness yet. |
 | M4 | An upstream server at an HTTPS URL, with OAuth sign-in. The first sign-in opens the browser during `initialize`. A later sign-in is a URL elicitation. | The same URL form, in the same entry of the configuration. The harness declares URL elicitation (C2), thus a later sign-in is also a URL elicitation. |
 | M5 | A zig-sdk server that calls `vscode.serveStdio` serves the harness without `mcp-bridge-vscode`. The `initialize` of the harness goes to the bridge in the process of the server. | By default, the embedded server answers `server/discover` itself. The harness then speaks revision 2026-07-28, and a tool that asks for input cannot complete<sup>[5](#ref-5)</sup>. The option `.discover = .refuse` sends the harness to the bridge. |
+| M6 | The first sign-in opens a one-time start URL in the browser, and the start URL sends the browser to the authorization URL. The sign-in line in the Output channel keeps the authorization URL. | The same URL form and the same start URL. A later sign-in is a URL elicitation with the authorization URL. |
 
 ## Troubleshooting
 
@@ -486,8 +490,11 @@ At the debug level, the bridge writes one line for each upstream exchange: `upst
 | `mcp-bridge-vscode: vscode: error: the token store did not open: <cause>` | The store of `--token-store` does not open, or the token key is not valid. `<cause>` tells what to correct. The bridge exits with code 2. |
 | `mcp-bridge-vscode: bridge: info: the tokens are in the keychain of the host (service "zig-bridge-sdk/mcp-bridge-vscode")` | The store of the tokens. Other forms of the line name the token directory of the file store, or tell why the tokens stay in memory. |
 | `mcp-bridge-vscode: bridge: warning: the keychain stopped to answer (<error>). For the rest of the process, ...` | The keychain refused a request after the start, for example because the user locked it. The bridge uses the next store until it stops. |
-| `mcp-bridge-vscode: sign in at <url>` | The upstream server needs a sign-in. When no browser opens, open the URL in a browser. After `notifications/initialized`, VS Code also shows the URL in a URL elicitation. |
+| `mcp-bridge-vscode: sign in at <url>` | The upstream server needs a sign-in. The `<url>` is the authorization URL. The browser gets a one-time start URL that sends it to this URL. When no browser opens, open the URL in a browser. After `notifications/initialized`, VS Code also shows the URL in a URL elicitation. |
 | `mcp-bridge-vscode: bridge: warning: the browser did not open: open the URL of the sign-in line in a browser` | The bridge cannot start a browser, for example on a host without a desktop. Open the URL of the sign-in line yourself. |
+| `mcp-bridge-vscode: bridge: warning: the bridge has no random data for the start URL, thus it does not open the browser` | The system gave the bridge no random data for the token of the start URL. The line about the browser that did not open comes next. Open the URL of the sign-in line yourself. |
+| `mcp-bridge-vscode: bridge: warning: The start URL of the sign-in received a second request, ...` | The start URL got a second request before the redirect. Another program on the host of the bridge possibly opened it, thus the bridge stopped the sign-in. The request gets an error. Restart the server to sign in again. When this occurs again on a host that other users share, use `--no-browser`. |
+| `mcp-bridge-vscode: bridge: warning: the start URL of the sign-in received a second request after the redirect. ...` | The start URL got a second request after the bridge received the redirect with a code. Another program possibly signed in with a different account. To be sure, run `mcp-bridge-vscode logout <url>`, and restart the server to sign in again. |
 | `mcp-bridge-vscode: bridge: warning: the authorization URL is not valid (<error>), thus the bridge does not open it` | The authorization server sent a URL that is not safe to open. The bridge did not write it and did not open it. Other lines tell of a URL without `state`, or with a different redirect URI. |
 | `mcp-bridge-vscode: bridge: warning: Another program uses the redirect port <n>. ...` | A different program, or a second server with a sign-in, listens on the redirect port. Set a different `--redirect-port` for one of them. |
 | `mcp-bridge-vscode: bridge: warning: The sign-in did not complete in <n> s.` | Nobody completed the sign-in in the browser in the time limit. The error of the request tells what to do. |
