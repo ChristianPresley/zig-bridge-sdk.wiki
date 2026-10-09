@@ -1,10 +1,10 @@
 # MCP bridge for Visual Studio Code
 
-<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.5.1@52fc1b8 bridge-sdk=0.1.1 vscode=1.140.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.5.1@52fc1b8 bridge-sdk=0.1.2 vscode=1.140.0 -->
 
 This page describes the contract between Visual Studio Code (VS Code) and the `vscode` bridge. VS Code 1.140 has two MCP clients, and both can speak revision 2025-11-25<sup>[1](#ref-1)</sup>. The executable `mcp-bridge-vscode` is a stdio server for these clients, and it speaks revision 2026-07-28<sup>[2](#ref-2)</sup> to the upstream server. For each requirement of VS Code, the page tells what the bridge does and which milestone added it. It also gives the configuration, the sign-in, the embedded bridge and the steps to find the cause of a problem. The [Translation Rules](Translation-Rules) page gives the rule for each message.
 
-**Applies to:** zig-bridge-sdk 0.1.1 on `main` at commit `939be9c` (the tag `v0.1.1`), with the milestones M0 to M6. The `vscode` bridge, VS Code 1.140.0, and zig-sdk 0.5.1 at commit `52fc1b8`.
+**Applies to:** zig-bridge-sdk 0.1.2 on `main` at commit `3cbc34b` (the tag `v0.1.2`), with the milestones M0 to M6. The `vscode` bridge, VS Code 1.140.0, and zig-sdk 0.5.1 at commit `52fc1b8`.
 
 ## The two MCP clients of VS Code
 

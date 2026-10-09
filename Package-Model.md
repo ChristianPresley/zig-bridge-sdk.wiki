@@ -1,14 +1,14 @@
 # Package Model
 
-<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.5.1@52fc1b8 bridge-sdk=0.1.1 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.5.1@52fc1b8 bridge-sdk=0.1.2 -->
 
 This page describes how the Zig package `bridge_sdk` holds the bridges. The package has one core module, `bridge`, and one module and one executable for each product. The key of a bridge is the name of its product, after a check of the brand guidelines that the vendor publishes. The package also exports the `mcp` module of zig-sdk. An embedder takes `mcp` from the package, so that it uses only one zig-sdk. The page also gives the steps to add a bridge and the record of each brand check.
 
-**Applies to:** zig-bridge-sdk 0.1.1 on `main` at commit `939be9c`, the commit of the tag `v0.1.1`, with the milestones M0 to M6. zig-sdk 0.5.1 at commit `52fc1b8`, the commit of the tag `v0.5.1`. Zig 0.16.0<sup>[1](#ref-1)</sup>.
+**Applies to:** zig-bridge-sdk 0.1.2 on `main` at commit `3cbc34b`, the commit of the tag `v0.1.2`, with the milestones M0 to M6. zig-sdk 0.5.1 at commit `52fc1b8`, the commit of the tag `v0.5.1`. Zig 0.16.0<sup>[1](#ref-1)</sup>.
 
 ## The package
 
-The repository is one Zig package<sup>[2](#ref-2)</sup> with the name `bridge_sdk`. Its `build.zig.zon` has the version 0.1.1 and the `minimum_zig_version` 0.16.0. The only dependency is `mcp`, the package of zig-sdk. `build.zig.zon` pins it with a `git+https` URL with the commit `52fc1b8` of the tag `v0.5.1`, and with the hash of the package. The `.paths` list has `build.zig`, `build.zig.zon`, `src`, `bridges`, `LICENSE`, `NOTICE` and `README.md`.
+The repository is one Zig package<sup>[2](#ref-2)</sup> with the name `bridge_sdk`. Its `build.zig.zon` has the version 0.1.2 and the `minimum_zig_version` 0.16.0. The only dependency is `mcp`, the package of zig-sdk. `build.zig.zon` pins it with a `git+https` URL with the commit `52fc1b8` of the tag `v0.5.1`, and with the hash of the package. The `.paths` list has `build.zig`, `build.zig.zon`, `src`, `bridges`, `LICENSE`, `NOTICE` and `README.md`.
 
 | Name | Kind | Root source file | Imports |
 | --- | --- | --- | --- |

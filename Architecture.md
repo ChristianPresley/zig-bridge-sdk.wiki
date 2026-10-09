@@ -1,10 +1,10 @@
 # Architecture
 
-<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.5.1@52fc1b8 bridge-sdk=0.1.1 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.5.1@52fc1b8 bridge-sdk=0.1.2 -->
 
 This page describes the modules of zig-bridge-sdk and the path of a request from the client to the upstream server and back. A bridge is a stdio server of MCP revision 2025-11-25<sup>[1](#ref-1)</sup> for its client and a client of revision 2026-07-28<sup>[2](#ref-2)</sup> for the upstream server. The core module `bridge` has the parts that all bridges share. The module `vscode` and the executable `mcp-bridge-vscode` add the settings and the command line for Visual Studio Code (VS Code). Milestones M0 to M6 are on `main`, and the release 0.1.0 has them. They add the stdio upstream, the input requests, the notifications, the HTTPS upstream with OAuth, the embedded bridge and the start URL of the sign-in.
 
-**Applies to:** zig-bridge-sdk 0.1.1 on `main` at commit `939be9c`, the commit of the tag `v0.1.1`, with the milestones M0 to M6. zig-sdk 0.5.1 at commit `52fc1b8`, the commit of the tag `v0.5.1`. Zig 0.16.0<sup>[3](#ref-3)</sup>.
+**Applies to:** zig-bridge-sdk 0.1.2 on `main` at commit `3cbc34b`, the commit of the tag `v0.1.2`, with the milestones M0 to M6. zig-sdk 0.5.1 at commit `52fc1b8`, the commit of the tag `v0.5.1`. Zig 0.16.0<sup>[3](#ref-3)</sup>.
 
 ## Modules
 

@@ -1,10 +1,10 @@
 # Roadmap
 
-<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.5.1@52fc1b8 bridge-sdk=0.1.1 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.5.1@52fc1b8 bridge-sdk=0.1.2 -->
 
 This page is the plan of record of zig-bridge-sdk. It lists the milestones M0 to M6 and their state, the changes that the bridges need in zig-sdk, the open items and the deferred items. The page follows the approved plan of the project. The plan gives no dates. Each milestone has one pull request, and each pull request starts from the pull request of the milestone before it. Milestones M0 to M6 are on `main`, and the release 0.1.0 has them.
 
-**Applies to:** zig-bridge-sdk 0.1.1 at milestone M6 (`main` at `939be9c`, the commit of the tag `v0.1.1`). zig-sdk 0.5.1 at commit `52fc1b8`, the commit of the tag `v0.5.1`.
+**Applies to:** zig-bridge-sdk 0.1.2 at milestone M6 (`main` at `3cbc34b`, the commit of the tag `v0.1.2`). zig-sdk 0.5.1 at commit `52fc1b8`, the commit of the tag `v0.5.1`.
 
 ## Milestones
 
@@ -107,7 +107,8 @@ Pull request #23 also moved the notification callback of the stdio client into i
 | Release 0.1.0, source only | Released: [v0.1.0](https://github.com/ChristianPresley/zig-bridge-sdk/releases/tag/v0.1.0). The signed tag `v0.1.0` is on the commit `a8f4791` of `main`, and the release has the milestones M0 to M6. The pin of zig-sdk is the commit `8334b15` of the tag `v0.4.0`. The release has no executables. |
 | Two failures of the Debug tests at the stop of the loopback receiver | Done on `main` after 0.1.0. On Windows, a cancel during the accept of the wake connection wrote a stack trace of std to stderr. Pull request [#11](https://github.com/ChristianPresley/zig-bridge-sdk/pull/11) makes the accept ignore a cancel. On macOS, a late cancel signal of std interrupted the wake connect, and the second connect stopped the bridge with a panic. zig-sdk pull request [#36](https://github.com/ChristianPresley/zig-sdk/pull/36) connects with a socket that does not block. Pull request [#12](https://github.com/ChristianPresley/zig-bridge-sdk/pull/12) pins the commit `7a937c4` of zig-sdk, after the tag `v0.5.0`. No tag has that commit yet. Release 0.1.1 moved the pin to the commit `52fc1b8` of the tag `v0.5.1`. |
 | Release 0.1.1 | Released: [v0.1.1](https://github.com/ChristianPresley/zig-bridge-sdk/releases/tag/v0.1.1). The signed tag `v0.1.1` is on the commit `939be9c` of `main`. The pin of zig-sdk is the commit `52fc1b8` of the tag `v0.5.1`. |
-| A test of the embedded server that failed on macOS in ReleaseSafe | Done on `main` in [pull request 14](https://github.com/ChristianPresley/zig-bridge-sdk/pull/14), not yet in a release. The test `two messages in one chunk` expected two frames and got five on the macOS runner. The cause was in the front end: the connection became `ready` before the `initialize` result went out, and a `notifications/initialized` in that window started the listen stream. The listener now starts only after the result is about to be written. The local runs did not reproduce the failure, so the cause is proven by the code and the order of the frames, not by a local run. |
+| Release 0.1.2 | Released: [v0.1.2](https://github.com/ChristianPresley/zig-bridge-sdk/releases/tag/v0.1.2). The signed tag `v0.1.2` is on the commit `3cbc34b` of `main`. It has the listener fix of [pull request 14](https://github.com/ChristianPresley/zig-bridge-sdk/pull/14). The pin of zig-sdk is the commit `52fc1b8` of the tag `v0.5.1`. |
+| A test of the embedded server that failed on macOS in ReleaseSafe | Open. The test `two messages in one chunk` expected two frames and got five on the macOS runner, for one seed. Pull request 14 makes the listener start only after the `initialize` result is about to be written, and release 0.1.2 has it. The cause is not confirmed. Local runs of the old code did not reproduce the failure, and a reader that was stalled before the notification did not produce the extra frames either. [Pull request 16](https://github.com/ChristianPresley/zig-bridge-sdk/pull/16) prints the frames on the next failure, which settles the cause. |
 
 ## Deferred
 
