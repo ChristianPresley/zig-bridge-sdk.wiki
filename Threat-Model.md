@@ -1,10 +1,10 @@
 # Threat Model
 
-<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.4.0@8334b15 bridge-sdk=0.1.0@a8f4791 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.5.1@52fc1b8 bridge-sdk=0.1.1 -->
 
 This page maps the security requirements of the bridges to their modules and tests. It uses the security guidance of the specification<sup>[1](#ref-1)</sup>. The threat model of zig-sdk covers the SDK itself<sup>[2](#ref-2)</sup>. Each row names the milestone that added it, and the tests that check it when the requirement has tests. The repository file `SECURITY.md` tells you how to report a vulnerability.
 
-**Applies to:** zig-bridge-sdk 0.1.0 at milestone M6 (`main` at `a8f4791`, the commit of the tag `v0.1.0`) and the `vscode` bridge, with zig-sdk 0.4.0 at commit `8334b15`. Each row applies from the milestone that it names.
+**Applies to:** zig-bridge-sdk 0.1.1 at milestone M6 (`main` at `939be9c`, the commit of the tag `v0.1.1`) and the `vscode` bridge, with zig-sdk 0.5.1 at commit `52fc1b8`. Each row applies from the milestone that it names.
 
 ## Trust boundaries
 

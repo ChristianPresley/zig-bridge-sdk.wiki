@@ -1,14 +1,14 @@
 # zig-bridge-sdk
 
-<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.4.0@8334b15 bridge-sdk=0.1.0@a8f4791 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.5.1@52fc1b8 bridge-sdk=0.1.1 -->
 
 zig-bridge-sdk is a Zig package of MCP bridges. A bridge connects a client of the earlier MCP revision 2025-11-25<sup>[1](#ref-1)</sup> to a server of revision 2026-07-28<sup>[2](#ref-2)</sup>. For all traffic to the server, the bridge uses the client of zig-sdk<sup>[3](#ref-3)</sup>. The first bridge is for Visual Studio Code (VS Code). Milestones M0 to M6 are on `main`, and the release 0.1.0 has them. Thus the `vscode` bridge serves stdio and HTTPS upstream servers, and it can also run in the process of a zig-sdk server.
 
-**Applies to:** zig-bridge-sdk 0.1.0 on `main` at commit `a8f4791` (the tag `v0.1.0`), with the milestones M0 to M6. zig-sdk 0.4.0 at commit `8334b15` (the tag `v0.4.0`), Zig 0.16.0<sup>[4](#ref-4)</sup>, MCP 2025-11-25 toward the client and MCP 2026-07-28 toward the server.
+**Applies to:** zig-bridge-sdk 0.1.1 on `main` at commit `939be9c` (the tag `v0.1.1`), with the milestones M0 to M6. zig-sdk 0.5.1 at commit `52fc1b8` (the tag `v0.5.1`), Zig 0.16.0<sup>[4](#ref-4)</sup>, MCP 2025-11-25 toward the client and MCP 2026-07-28 toward the server.
 
 ## Bridges
 
-Each bridge has a key: the name of the product that it bridges for. The key names the module, the executable and the directory of the bridge. The core module `bridge` has the parts that all bridges share, and each bridge declares one `bridge.Profile`. The package also exports the `mcp` module of zig-sdk, so that an application and the bridges use the same types. The only dependency is zig-sdk 0.4.0, at the commit `8334b15` of the tag `v0.4.0`.
+Each bridge has a key: the name of the product that it bridges for. The key names the module, the executable and the directory of the bridge. The core module `bridge` has the parts that all bridges share, and each bridge declares one `bridge.Profile`. The package also exports the `mcp` module of zig-sdk, so that an application and the bridges use the same types. The only dependency is zig-sdk 0.5.1, at the commit `52fc1b8` of the tag `v0.5.1`.
 
 | Key | Product | Module | Executable | State |
 | --- | --- | --- | --- | --- |

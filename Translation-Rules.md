@@ -1,10 +1,10 @@
 # Translation Rules
 
-<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.4.0@8334b15 bridge-sdk=0.1.0@a8f4791 vscode=1.140.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.5.1@52fc1b8 bridge-sdk=0.1.1 vscode=1.140.0 -->
 
 This page gives the rules of the core module `bridge` between a client of revision 2025-11-25<sup>[1](#ref-1)</sup> and an upstream server of revision 2026-07-28<sup>[2](#ref-2)</sup>. The rules are in `src/bridge/translate.zig`, `src/bridge/Frontend.zig`, `src/bridge/input.zig`, `src/bridge/notify.zig` and `src/bridge/embed.zig`<sup>[3](#ref-3)</sup>. The `vscode` bridge for Visual Studio Code (VS Code) applies them with the settings of `vscode.profile`. Each section names the milestone that added its rules. The [VS Code](VS-Code) page tells why VS Code needs them.
 
-**Applies to:** zig-bridge-sdk 0.1.0 on `main` at commit `a8f4791` (the tag `v0.1.0`), with the milestones M0 to M6. The `vscode` bridge, and zig-sdk 0.4.0 at commit `8334b15`.
+**Applies to:** zig-bridge-sdk 0.1.1 on `main` at commit `939be9c` (the tag `v0.1.1`), with the milestones M0 to M6. The `vscode` bridge, and zig-sdk 0.5.1 at commit `52fc1b8`.
 
 ## The profile
 

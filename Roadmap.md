@@ -1,10 +1,10 @@
 # Roadmap
 
-<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.4.0@8334b15 bridge-sdk=0.1.0@a8f4791 -->
+<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.5.1@52fc1b8 bridge-sdk=0.1.1 -->
 
 This page is the plan of record of zig-bridge-sdk. It lists the milestones M0 to M6 and their state, the changes that the bridges need in zig-sdk, the open items and the deferred items. The page follows the approved plan of the project. The plan gives no dates. Each milestone has one pull request, and each pull request starts from the pull request of the milestone before it. Milestones M0 to M6 are on `main`, and the release 0.1.0 has them.
 
-**Applies to:** zig-bridge-sdk 0.1.0 at milestone M6 (`main` at `a8f4791`, the commit of the tag `v0.1.0`). zig-sdk 0.4.0 at commit `8334b15`, the commit of the tag `v0.4.0`.
+**Applies to:** zig-bridge-sdk 0.1.1 at milestone M6 (`main` at `939be9c`, the commit of the tag `v0.1.1`). zig-sdk 0.5.1 at commit `52fc1b8`, the commit of the tag `v0.5.1`.
 
 ## Milestones
 
@@ -105,7 +105,9 @@ Pull request #23 also moved the notification callback of the stdio client into i
 | GitHub Pages for the client ID metadata document `site/vscode/client.json` | Done. GitHub Pages publishes `site/` with the workflow `pages.yml`, and the document is at `https://christianpresley.github.io/zig-bridge-sdk/vscode/client.json`. `CODEOWNERS` names the owner of each file of the repository, also of the files in `site/`. |
 | Rulesets for `main` and for the tags `v*` | Done. The ruleset `main-protection` requires signed commits, a linear history and the checks `fmt-lint`, `commit-policy`, `consumer` and `test` in Debug on the three systems. It also blocks the deletion of `main`. The ruleset `release-tags` requires signatures for the tags `v*`, and it blocks their deletion and their update. |
 | Release 0.1.0, source only | Released: [v0.1.0](https://github.com/ChristianPresley/zig-bridge-sdk/releases/tag/v0.1.0). The signed tag `v0.1.0` is on the commit `a8f4791` of `main`, and the release has the milestones M0 to M6. The pin of zig-sdk is the commit `8334b15` of the tag `v0.4.0`. The release has no executables. |
-| Two failures of the Debug tests at the stop of the loopback receiver | Done on `main` after 0.1.0. On Windows, a cancel during the accept of the wake connection wrote a stack trace of std to stderr. Pull request [#11](https://github.com/ChristianPresley/zig-bridge-sdk/pull/11) makes the accept ignore a cancel. On macOS, a late cancel signal of std interrupted the wake connect, and the second connect stopped the bridge with a panic. zig-sdk pull request [#36](https://github.com/ChristianPresley/zig-sdk/pull/36) connects with a socket that does not block. Pull request [#12](https://github.com/ChristianPresley/zig-bridge-sdk/pull/12) pins the commit `7a937c4` of zig-sdk, after the tag `v0.5.0`. No tag has that commit yet. Before the next release, the pin moves to the commit of a tag of zig-sdk. |
+| Two failures of the Debug tests at the stop of the loopback receiver | Done on `main` after 0.1.0. On Windows, a cancel during the accept of the wake connection wrote a stack trace of std to stderr. Pull request [#11](https://github.com/ChristianPresley/zig-bridge-sdk/pull/11) makes the accept ignore a cancel. On macOS, a late cancel signal of std interrupted the wake connect, and the second connect stopped the bridge with a panic. zig-sdk pull request [#36](https://github.com/ChristianPresley/zig-sdk/pull/36) connects with a socket that does not block. Pull request [#12](https://github.com/ChristianPresley/zig-bridge-sdk/pull/12) pins the commit `7a937c4` of zig-sdk, after the tag `v0.5.0`. No tag has that commit yet. Release 0.1.1 moved the pin to the commit `52fc1b8` of the tag `v0.5.1`. |
+| Release 0.1.1 | Released: [v0.1.1](https://github.com/ChristianPresley/zig-bridge-sdk/releases/tag/v0.1.1). The signed tag `v0.1.1` is on the commit `939be9c` of `main`. The pin of zig-sdk is the commit `52fc1b8` of the tag `v0.5.1`. |
+| A test of the embedded server that failed on macOS in ReleaseSafe | Open. The test `two messages in one chunk` of `embed_test` expected two frames and got five on the macOS runner, for one seed. The test now accepts the list changes of a listen stream. The likely cause is that `notifications/initialized` starts the listen stream after the `initialize` result. That cause is not confirmed: the local runs do not reproduce the failure. |
 
 ## Deferred
 
