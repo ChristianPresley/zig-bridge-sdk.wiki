@@ -1,6 +1,6 @@
 # zig-bridge-sdk
 
-<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.5.1@52fc1b8 bridge-sdk=0.1.2 -->
+<!-- ste: descriptive | reviewed: 2026-10-12 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.5.1@52fc1b8 bridge-sdk=0.1.2 -->
 
 zig-bridge-sdk is a Zig package of MCP bridges. A bridge connects a client of the earlier MCP revision 2025-11-25<sup>[1](#ref-1)</sup> to a server of revision 2026-07-28<sup>[2](#ref-2)</sup>. For all traffic to the server, the bridge uses the client of zig-sdk<sup>[3](#ref-3)</sup>. The first bridge is for Visual Studio Code (VS Code). Milestones M0 to M6 are on `main`, and the release 0.1.0 has them. Thus the `vscode` bridge serves stdio and HTTPS upstream servers, and it can also run in the process of a zig-sdk server.
 
@@ -12,7 +12,7 @@ Each bridge has a key: the name of the product that it bridges for. The key name
 
 | Key | Product | Module | Executable | State |
 | --- | --- | --- | --- | --- |
-| `vscode` | VS Code | `vscode`, in `bridges/vscode/vscode.zig` | `mcp-bridge-vscode`, in `bridges/vscode/main.zig` | Release 0.1.0, milestone M6. The runtime over stdio (M1), the input requests (M2) and the notifications (M3). An HTTPS upstream server with OAuth sign-in (M4), and `vscode.serveStdio` for zig-sdk servers (M5). A one-time start URL for the browser of the sign-in (M6). |
+| `vscode` | VS Code | `vscode`, in `bridges/vscode/vscode.zig` | `mcp-bridge-vscode`, in `bridges/vscode/main.zig` | Release 0.1.2, milestone M6. The runtime over stdio (M1), the input requests (M2) and the notifications (M3). An HTTPS upstream server with OAuth sign-in (M4), and `vscode.serveStdio` for zig-sdk servers (M5). A one-time start URL for the browser of the sign-in (M6). |
 
 ## The `vscode` bridge for Visual Studio Code
 
@@ -62,6 +62,6 @@ Visual Studio Code and VS Code are trademarks of Microsoft Corporation. This pro
 
 1. <a name="ref-1"></a> [MCP-CHANGELOG-2025-11-25](https://github.com/ChristianPresley/zig-sdk/wiki/Bibliography#mcp-changelog-2025-11-25): Key changes of revision 2025-11-25.
 2. <a name="ref-2"></a> [MCP-SPEC-2026-07-28](https://github.com/ChristianPresley/zig-sdk/wiki/Bibliography#mcp-spec-2026-07-28): Model Context Protocol Specification 2026-07-28.
-3. <a name="ref-3"></a> [zig-sdk `v0.4.0`](https://github.com/ChristianPresley/zig-sdk/tree/8334b1501644c9f8e1f65f7e24b1ef86b335093f): The MCP SDK for Zig, at the commit of the tag that the bridge pins.
+3. <a name="ref-3"></a> [zig-sdk `v0.5.1`](https://github.com/ChristianPresley/zig-sdk/tree/52fc1b83c5f70f9e6a1fc2f1e2e71250656672cc): The MCP SDK for Zig, at the commit of the tag that the bridge pins.
 4. <a name="ref-4"></a> [ZIG-0.16-RELNOTES](https://github.com/ChristianPresley/zig-sdk/wiki/Bibliography#zig-016-relnotes): Zig 0.16.0 release notes.
 5. <a name="ref-5"></a> [STE100](https://github.com/ChristianPresley/zig-sdk/wiki/Bibliography#ste100): ASD-STE100 Simplified Technical English, Issue 9.

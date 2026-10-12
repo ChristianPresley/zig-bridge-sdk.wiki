@@ -1,6 +1,6 @@
 # Architecture
 
-<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.5.1@52fc1b8 bridge-sdk=0.1.2 -->
+<!-- ste: descriptive | reviewed: 2026-10-12 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.5.1@52fc1b8 bridge-sdk=0.1.2 -->
 
 This page describes the modules of zig-bridge-sdk and the path of a request from the client to the upstream server and back. A bridge is a stdio server of MCP revision 2025-11-25<sup>[1](#ref-1)</sup> for its client and a client of revision 2026-07-28<sup>[2](#ref-2)</sup> for the upstream server. The core module `bridge` has the parts that all bridges share. The module `vscode` and the executable `mcp-bridge-vscode` add the settings and the command line for Visual Studio Code (VS Code). Milestones M0 to M6 are on `main`, and the release 0.1.0 has them. They add the stdio upstream, the input requests, the notifications, the HTTPS upstream with OAuth, the embedded bridge and the start URL of the sign-in.
 
@@ -340,7 +340,7 @@ The tracer of `Upstream` writes one debug line for each exchange. The line has t
 
 ## zig-sdk 0.4.0
 
-`build.zig.zon` pins the commit `8334b1501644c9f8e1f65f7e24b1ef86b335093f` of zig-sdk, the commit of the tag `v0.4.0`<sup>[14](#ref-14)</sup>. Milestones M3 and M4 pinned the commit `cda66dc` of the 0.4.0 stack, and milestones M0 to M2 used zig-sdk 0.3.0. The bridge uses these parts that are new in zig-sdk 0.4.0. The letters are the changes on the [Roadmap](Roadmap).
+`build.zig.zon` pins the commit `52fc1b83c5f70f9e6a1fc2f1e2e71250656672cc` of zig-sdk, the commit of the tag `v0.5.1`<sup>[14](#ref-14)</sup>. Release 0.1.0 pinned the commit `8334b15` of the tag `v0.4.0`. Milestones M3 and M4 pinned the commit `cda66dc` of the 0.4.0 stack, and milestones M0 to M2 used zig-sdk 0.3.0. The bridge uses these parts that are new in zig-sdk 0.4.0. The letters are the changes on the [Roadmap](Roadmap).
 
 | zig-sdk part | Change | Use in the bridge |
 | --- | --- | --- |
@@ -374,5 +374,5 @@ The [Roadmap](Roadmap) gives the state of each milestone, and the [Threat Model]
 11. <a name="ref-11"></a> [MCP-STDIO-2026-07-28](https://github.com/ChristianPresley/zig-sdk/wiki/Bibliography#mcp-stdio-2026-07-28): The stdio transport 2026-07-28.
 12. <a name="ref-12"></a> [MCP-HTTP-2026-07-28](https://github.com/ChristianPresley/zig-sdk/wiki/Bibliography#mcp-http-2026-07-28): Streamable HTTP transport 2026-07-28.
 13. <a name="ref-13"></a> [MCP-AUTH-2026-07-28](https://github.com/ChristianPresley/zig-sdk/wiki/Bibliography#mcp-auth-2026-07-28): Authorization overview 2026-07-28.
-14. <a name="ref-14"></a> [zig-sdk `CHANGELOG.md` at `v0.4.0`](https://github.com/ChristianPresley/zig-sdk/blob/8334b1501644c9f8e1f65f7e24b1ef86b335093f/CHANGELOG.md): The changes of zig-sdk 0.4.0.
+14. <a name="ref-14"></a> [zig-sdk `CHANGELOG.md` at `v0.5.1`](https://github.com/ChristianPresley/zig-sdk/blob/52fc1b83c5f70f9e6a1fc2f1e2e71250656672cc/CHANGELOG.md): The changes of each release of zig-sdk up to 0.5.1.
 15. <a name="ref-15"></a> [MCP-LOGGING-2026-07-28](https://github.com/ChristianPresley/zig-sdk/wiki/Bibliography#mcp-logging-2026-07-28): Logging 2026-07-28.

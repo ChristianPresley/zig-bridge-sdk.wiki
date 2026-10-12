@@ -1,6 +1,6 @@
 # MCP bridge for Visual Studio Code
 
-<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.5.1@52fc1b8 bridge-sdk=0.1.2 vscode=1.140.0 -->
+<!-- ste: descriptive | reviewed: 2026-10-12 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.5.1@52fc1b8 bridge-sdk=0.1.2 vscode=1.140.0 -->
 
 This page describes the contract between Visual Studio Code (VS Code) and the `vscode` bridge. VS Code 1.140 has two MCP clients, and both can speak revision 2025-11-25<sup>[1](#ref-1)</sup>. The executable `mcp-bridge-vscode` is a stdio server for these clients, and it speaks revision 2026-07-28<sup>[2](#ref-2)</sup> to the upstream server. For each requirement of VS Code, the page tells what the bridge does and which milestone added it. It also gives the configuration, the sign-in, the embedded bridge and the steps to find the cause of a problem. The [Translation Rules](Translation-Rules) page gives the rule for each message.
 
@@ -350,7 +350,7 @@ From M5, a server that you write with zig-sdk can put the bridge into its own ex
 
 ### Steps to put the bridge into your server
 
-1. Add the package to the `build.zig.zon` of your server with `zig fetch --save-exact=bridge_sdk git+https://github.com/ChristianPresley/zig-bridge-sdk#v0.1.0`.
+1. Add the package to the `build.zig.zon` of your server with `zig fetch --save-exact=bridge_sdk git+https://github.com/ChristianPresley/zig-bridge-sdk#v0.1.2`.
 2. In `build.zig`, import the modules `vscode` and `mcp` of the package.
 3. Take `mcp` only from this package. A second pin of zig-sdk gives a second `mcp` module.
 4. In your `main`, give your server to `vscode.serveStdio`.
