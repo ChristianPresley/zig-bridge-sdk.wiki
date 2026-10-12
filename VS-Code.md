@@ -13,9 +13,9 @@ VS Code 1.140.0 has two MCP clients. Both get the same launch configuration from
 | Client | Protocol | Notes |
 | --- | --- | --- |
 | Local harness (the workbench client) | Revision 2025-11-25 only. It starts each connection with `initialize`, and it has no fallback to a later revision. | It operates the MCP user interface of VS Code: the server list, the prompts, the resources, the `mcp-resource:` editors and the Output channel. A zig-sdk server on stdio answers its `initialize` with -32601. This client is the primary target of the bridge. |
-| Copilot harness (the Agent Host, Copilot runtime 1.0.89-7) | It sends `server/discover` first. After the error -32601, it sends `initialize` of revision 2025-11-25<sup>[3](#ref-3)</sup>. It also sends `initialize` after a time limit, or after a discover result that it cannot use<sup>[4](#ref-4)</sup>. | It has no support for multi round-trip requests (MRTR)<sup>[5](#ref-5)</sup>. Thus it can list and call the tools of a zig-sdk server, but a tool that asks for input cannot complete. |
+| Copilot harness (the Agent Host, Copilot runtime 1.0.89-7 and later) | It sends `server/discover` first. After the error -32601, it sends `initialize` of revision 2025-11-25<sup>[3](#ref-3)</sup>. It also sends `initialize` after a time limit, or after a discover result that it cannot use<sup>[4](#ref-4)</sup>. | Copilot runtime 1.0.89 has no support for multi round-trip requests (MRTR). Thus it can list and call the tools of a zig-sdk server, but a tool that asks for input cannot complete. Copilot runtime 1.0.95 has MRTR<sup>[5](#ref-5)</sup>, and the manual check of 2026-10-12 observed the rounds on the modern path. |
 
-The setting `chat.defaultToCopilotHarness` is false by default, and VS Code enables the Copilot harness by experiment. VS Code marks the Local harness as "will be removed in a future release". The issue for revision 2026-07-28 in VS Code is open, with the label `agent-host-mitigated`<sup>[6](#ref-6)</sup>.
+The setting `chat.defaultToCopilotHarness` is false by default, and VS Code enables the Copilot harness by experiment. In VS Code 1.142, the chat input has a harness picker with the entries Copilot, Local, Cloud, Claude and Codex. The command `code-insiders chat` starts a new chat with the Copilot harness. VS Code marks the Local harness as "will be removed in a future release". The issue for revision 2026-07-28 in VS Code is open, with the label `agent-host-mitigated`<sup>[6](#ref-6)</sup>.
 
 ## Requirements of VS Code (R1 to R8)
 
@@ -37,7 +37,7 @@ The Local harness needs these properties of a server<sup>[7](#ref-7)</sup>. The 
 | Item | What the harness does | What the bridge does | Milestone |
 | --- | --- | --- | --- |
 | C1 | Its first frame can be `server/discover`<sup>[11](#ref-11)</sup>, before `initialize`. | The bridge answers `server/discover` with -32601 at once, in each state, and never sends it to the upstream server. Before the `initialize` result, a request with the `_meta` key `io.modelcontextprotocol/protocolVersion` also gets -32601. Then the bridge accepts the `initialize` that comes next. | M1 |
-| C2 | Its `initialize` comes from `copilot-cli` with revision 2025-11-25. It declares `sampling` and `elicitation` with `form` and `url`, but no `roots`. | The bridge declares the same input kinds to the upstream server. A roots input request then fails with -32603. | M1, M2 |
+| C2 | Its `initialize` comes from `copilot-cli` with revision 2025-11-25. It declares `sampling` and `elicitation` with `form` and `url`, but no `roots`. | The bridge declares the same input kinds to the upstream server. The upstream server then refuses a roots input request with -32021, and the bridge forwards the error. | M1, M2 |
 | C3 | Each request has `_meta.progressToken: 0`. | The integer 0 is a valid progress token. The bridge keys the progress by request, and never by token. | M1 |
 | C4 | A late answer to `server/discover` can come before an `initialize` on the same connection. | The bridge answers `server/discover` at once, without the upstream server. Thus no late answer occurs. | M1 |
 
@@ -412,19 +412,19 @@ Only a handler that does not examine its cancel token and has no cancel point ca
 
 ### The Copilot harness and an embedded server
 
-The Copilot harness sends `server/discover` first. By default (`.discover = .answer`), your server answers it, and the harness takes the modern path. The harness has no MRTR yet<sup>[5](#ref-5)</sup>, thus a tool that asks for input cannot complete there. The other tools operate.
+The Copilot harness sends `server/discover` first. By default (`.discover = .answer`), your server answers it, and the harness takes the modern path. From Copilot runtime 1.0.95, the harness does the MRTR rounds on that path<sup>[5](#ref-5)</sup>, and a tool that asks for input completes. The manual check of 2026-10-12 observed this with the consumer example. An older harness has no MRTR, thus a tool that asks for input cannot complete there. The other tools operate.
 
-To change this, give `.{ .discover = .refuse }` to `vscode.serveStdio`. The harness then gets -32601 for `server/discover` and sends `initialize`, and the bridge does the MRTR rounds for it. With this option, a client of revision 2026-07-28 that needs a `server/discover` result cannot use your server. A client that sends its requests without `server/discover` still takes the modern path.
+For an older harness, give `.{ .discover = .refuse }` to `vscode.serveStdio`. The harness then gets -32601 for `server/discover` and sends `initialize`, and the bridge does the MRTR rounds for it. With this option, a client of revision 2026-07-28 that needs a `server/discover` result cannot use your server. A client that sends its requests without `server/discover` still takes the modern path.
 
 ## The harness that each milestone serves
 
 | Milestone | Local harness | Copilot harness |
 | --- | --- | --- |
 | M1 | The bridge forwards the requests for tools, prompts, resources and completion. The harness lists and calls the tools. | The harness gets -32601 for `server/discover`, and then it sends `initialize`. It lists and calls the tools. |
-| M2 | The tools, the prompts and the resources that ask for input complete. | The tools that ask for input complete, although the harness has no support for MRTR. The harness declares no roots, thus a roots input request fails. |
-| M3 | After a call that changes the tools, the harness lists the tools again before the next turn of the same chat request. An editor of a resource shows the changes of the resource. | The bridge sends the same notifications. The project has no manual check of them with this harness yet. |
+| M2 | The tools, the prompts and the resources that ask for input complete. | The tools that ask for input complete through the bridge, also with a harness that has no MRTR. The harness declares no roots, thus a roots input request fails with -32021. |
+| M3 | After a call that changes the tools, the harness lists the tools again before the next turn of the same chat request. An editor of a resource shows the changes of the resource. | The bridge sends the same notifications. In the manual check of 2026-10-12, the harness listed the tools again after a call that changed them, and the disabled tool left its list. |
 | M4 | An upstream server at an HTTPS URL, with OAuth sign-in. The first sign-in opens the browser before `notifications/initialized`. A later sign-in is a URL elicitation. | The same URL form, in the same entry of the configuration. The harness declares URL elicitation (C2), thus a later sign-in is also a URL elicitation. |
-| M5 | A zig-sdk server that calls `vscode.serveStdio` serves the harness without `mcp-bridge-vscode`. The `initialize` of the harness goes to the bridge in the process of the server. | By default, the embedded server answers `server/discover` itself. The harness then speaks revision 2026-07-28, and a tool that asks for input cannot complete<sup>[5](#ref-5)</sup>. The option `.discover = .refuse` sends the harness to the bridge. |
+| M5 | A zig-sdk server that calls `vscode.serveStdio` serves the harness without `mcp-bridge-vscode`. The `initialize` of the harness goes to the bridge in the process of the server. | By default, the embedded server answers `server/discover` itself, and the harness speaks revision 2026-07-28. From Copilot runtime 1.0.95, a tool that asks for input completes on that path<sup>[5](#ref-5)</sup>. The option `.discover = .refuse` sends an older harness to the bridge. |
 | M6 | The first sign-in opens a one-time start URL in the browser, and the start URL sends the browser to the authorization URL. The sign-in line in the Output channel keeps the authorization URL. | The same URL form and the same start URL. A later sign-in is a URL elicitation with the authorization URL. |
 
 ## Manual check in VS Code
@@ -440,7 +440,22 @@ The maintainer checked the bridge in a real VS Code on 2026-10-12. The automated
 | MRTR | `ask_url` through (1). VS Code showed "Authorization Required – zig-bridge (MCP Server) / Sign in to continue. / Open this URL? https://example.com/auth" with the buttons "Open example.com" and "Cancel". After the accept, VS Code asked one more time to open the external website. The browser opened the page, and the tool result was `url: accept`. |
 | Stop | After Stop in the code lens, the log showed "Stopping server" and then "Connection state: Stopped" in 100 ms. No bridge process and no upstream process stayed in the process list. After a reload of the window, the bridge and its upstream server ended with the extension host, and no process stayed. The reload came after a hang of the renderer of VS Code after a `code-insiders chat` command. The main log says "CodeWindow: detected unresponsive". The maintainer did not find the cause, and the servers do not run in the renderer. |
 | Observation | With the two fixture servers (1) and (3) active at the same time, the tool names of the two are the same. VS Code used "Optimized tool selection", and the user also has other MCP servers. The model one time answered that `add` of zig-bridge "is not available". With only (1) active, `add` worked. This is a behavior of the tool selection of the chat, not of the bridge. |
-| Not checked | The Copilot harness (`chat.defaultToCopilotHarness`), the form elicitation (`ask_form`, `ask_name`), sampling, roots, and the URL form with the OAuth sign-in. The automated transcript and process tests cover them with fixed requests. |
+| Not checked | The form elicitation (`ask_form`, `ask_name`), sampling, roots, and the URL form with the OAuth sign-in. The automated transcript and process tests cover them with fixed requests. |
+
+The maintainer also checked the Copilot harness on 2026-10-12, with the same procedure. A small proxy between VS Code and each server wrote each frame to a file.
+
+| Item | Result |
+| --- | --- |
+| Environment | Windows 11 Pro. VS Code Insiders 1.142.0-insider, commit `ff00e788322523ee1e9e8ee2c9bb4b89af93a3c2`. The Copilot harness is Copilot runtime 1.0.95-0, and its `clientInfo.name` is `copilot-cli`. The bridge 0.1.2 from `main` at `ab920b4`, built with `-Doptimize=ReleaseSafe`, with zig-sdk 0.5.1. |
+| Servers | The workspace file `.vscode/mcp.json` has two stdio entries: (1) `mcp-bridge-vscode.exe --log-level debug -- bridge-fixture-server.exe`, and (2) the consumer example `consumer.exe`, which calls `vscode.serveStdio`. |
+| Harness | The chat input of VS Code 1.142 has a harness picker: Copilot, Local, Cloud, Claude and Codex. Each request came from the command `code-insiders chat`, which starts a new chat with the Copilot harness. A workspace value `false` of `chat.defaultToCopilotHarness` did not change this. |
+| Start | For each chat request, the harness started a new process of each server. To (1), it sent `server/discover`, got -32601, and sent `initialize` of revision 2025-11-25. That `initialize` declares `sampling` and `elicitation` with `form` and `url`, and no `roots`. After `notifications/initialized`, the bridge sent the three list changes, and the harness sent `tools/list` four times. To (2), it sent `server/discover` and then `subscriptions/listen`, and the server acknowledged the stream. |
+| Tool calls | `toggle` with `enabled` true through (1) gave `tool toggled: enabled (no change)`, and `toggled` gave `toggled`. `greet` with the name "VS Code" through (2) gave `Hello, VS Code.`. Each call of a tool without the read-only annotation needed the tool approval of the harness one time. |
+| MRTR through the bridge | `sample` through (1): the harness asked for consent, and the result was `model: Hello!` from `gpt-5.6-sol`. `ask_url`: the harness showed "Authorization Required" with the URL, VS Code asked to open the external website, and the result was `url: accept`. `ask_form`: the harness showed the form with its four fields, one field at a time. A cancel of the form gave `form: cancel`. `list_roots`: the harness declares no roots, thus the upstream server answered -32021, and the bridge forwarded the error. |
+| MRTR on the modern path | `ask_name` through (2): the server answered `input_required`, and the harness showed the form "What is your name?". A cancel of the form gave a second `tools/call` with `inputResponses`, and the result was `No name: cancel.`. |
+| List change | `toggle` with `enabled` false through (1): the bridge sent `notifications/tools/list_changed` before the result `tool toggled: disabled`. The harness sent `tools/list` again, its new list had no `toggled`, and a call of `toggled` failed with "does not exist". |
+| Stop | After the close of the window, no bridge process, no upstream process and no proxy process stayed in the process list. |
+| Not checked | The accept of a form with typed text. The Local harness with the form elicitation, the sampling and the roots. The URL form with the OAuth sign-in. The automated transcript and process tests cover them with fixed requests. |
 
 ## Troubleshooting
 
@@ -530,7 +545,7 @@ The repository file `bridges/vscode/README.md` gives each message of the sign-in
 2. <a name="ref-2"></a> [MCP-SPEC-2026-07-28](https://github.com/ChristianPresley/zig-sdk/wiki/Bibliography#mcp-spec-2026-07-28): Model Context Protocol Specification 2026-07-28.
 3. <a name="ref-3"></a> [GitHub copilot-cli issue 4870](https://github.com/github/copilot-cli/issues/4870): The Copilot runtime sends `initialize` after -32601 for `server/discover`.
 4. <a name="ref-4"></a> [GitHub copilot-cli issue 4888](https://github.com/github/copilot-cli/issues/4888): `initialize` after a time limit or after a discover result that the runtime cannot use. The issue is open.
-5. <a name="ref-5"></a> [GitHub copilot-cli issue 4834](https://github.com/github/copilot-cli/issues/4834): Multi round-trip requests in the Copilot runtime. The issue is open.
+5. <a name="ref-5"></a> [GitHub copilot-cli issue 4834](https://github.com/github/copilot-cli/issues/4834): Multi round-trip requests in the Copilot runtime. The issue closed on 2026-10-12.
 6. <a name="ref-6"></a> [VS Code issue 329848](https://github.com/microsoft/vscode/issues/329848): Revision 2026-07-28 in VS Code.
 7. <a name="ref-7"></a> [`mcpServerRequestHandler.ts`](https://github.com/microsoft/vscode/blob/main/src/vs/workbench/contrib/mcp/common/mcpServerRequestHandler.ts): The requests of the Local harness to a server.
 8. <a name="ref-8"></a> [VS Code issue 339276](https://github.com/microsoft/vscode/issues/339276): An array parameter without `items` blocks the tools of a server.
