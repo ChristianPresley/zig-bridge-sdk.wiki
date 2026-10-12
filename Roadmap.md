@@ -1,6 +1,6 @@
 # Roadmap
 
-<!-- ste: descriptive | reviewed: 2026-10-08 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.5.1@52fc1b8 bridge-sdk=0.1.2 -->
+<!-- ste: descriptive | reviewed: 2026-10-12 | applies: mcp=2025-11-25,2026-07-28 zig=0.16.0 zig-sdk=0.5.1@52fc1b8 bridge-sdk=0.1.2 -->
 
 This page is the plan of record of zig-bridge-sdk. It lists the milestones M0 to M6 and their state, the changes that the bridges need in zig-sdk, the open items and the deferred items. The page follows the approved plan of the project. The plan gives no dates. Each milestone has one pull request, and each pull request starts from the pull request of the milestone before it. Milestones M0 to M6 are on `main`, and the release 0.1.0 has them.
 
@@ -109,6 +109,7 @@ Pull request #23 also moved the notification callback of the stdio client into i
 | Release 0.1.1 | Released: [v0.1.1](https://github.com/ChristianPresley/zig-bridge-sdk/releases/tag/v0.1.1). The signed tag `v0.1.1` is on the commit `939be9c` of `main`. The pin of zig-sdk is the commit `52fc1b8` of the tag `v0.5.1`. |
 | Release 0.1.2 | Released: [v0.1.2](https://github.com/ChristianPresley/zig-bridge-sdk/releases/tag/v0.1.2). The signed tag `v0.1.2` is on the commit `3cbc34b` of `main`. It has the listener fix of [pull request 14](https://github.com/ChristianPresley/zig-bridge-sdk/pull/14). The pin of zig-sdk is the commit `52fc1b8` of the tag `v0.5.1`. |
 | A test of the embedded server that failed on macOS in ReleaseSafe | Done on `main` in [pull request 17](https://github.com/ChristianPresley/zig-bridge-sdk/pull/17). The test `two messages in one chunk` failed on the macOS runner with five frames instead of two. The frames were the result of `initialize`, the three list changes of the listen stream, and the ping result. The reader handled the `notifications/initialized` after the result, when it lagged the upstream server under load, so the listen stream started. That is consistent with the protocol. The test now accepts the list changes of the listen stream and nothing else. [Pull request 14](https://github.com/ChristianPresley/zig-bridge-sdk/pull/14) in release 0.1.2 did not prevent this, and the correction is under `[Unreleased]` in the changelog. |
+| A manual check in VS Code | Done for the Local harness on 2026-10-12, with VS Code Insiders 1.121.0-insider and the bridge 0.1.2. The three stdio servers start, list their tools and prompts, answer the tool calls and a URL elicitation, and stop without a process that stays. The section [Manual check in VS Code](VS-Code#manual-check-in-vs-code) of the VS Code page gives the results. Open for the Copilot harness. |
 
 ## Deferred
 
