@@ -141,5 +141,5 @@ The front end uses stdio, so the plan leaves out the HTTP parts of revision 2025
 11. <a name="ref-11"></a> [`mainThreadMcp.ts`](https://github.com/microsoft/vscode/blob/main/src/vs/workbench/api/browser/mainThreadMcp.ts): The MCP part of the main thread of VS Code.
 12. <a name="ref-12"></a> [`extHostMcp.ts`](https://github.com/microsoft/vscode/blob/main/src/vs/workbench/api/common/extHostMcp.ts): The HTTP client of VS Code for MCP servers.
 13. <a name="ref-13"></a> [MCP-EXT-AUTH-ENTERPRISE](https://github.com/ChristianPresley/zig-sdk/wiki/Bibliography#mcp-ext-auth-enterprise): Enterprise-managed authorization extension.
-14. <a name="ref-14"></a> [Zig issue 31956](https://codeberg.org/ziglang/zig/issues/31956): `std.Io.Threaded` on Windows leaves several common NTSTATUS values unmapped in socket paths. The issue is open.
+14. <a name="ref-14"></a> [Zig issue 31956](https://codeberg.org/ziglang/zig/issues/31956): `std.Io.Threaded` on Windows leaves several common status values of the kernel unmapped in socket paths. The issue is open.
 15. <a name="ref-15"></a> [Zig pull request 32027](https://codeberg.org/ziglang/zig/pulls/32027): The missing `CONNECTION_REFUSED` and `CONNECTION_RESET` errors for Windows. Merged on 2026-04-25.
